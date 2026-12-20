@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>簡単タイマー</title>
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      :root {
+        --bg: #f4f6f8;
+        --panel: #ffffff;
+        --ink: #14202b;
+        --sub: #5b6b78;
+        --line: #d9e1e8;
+        --accent: #0b6bcb;
+        --accent-ink: #ffffff;
+        --accent-soft: #e3effa;
+        --go: #0a7d4f;
+        --go-soft: #e2f3ea;
+        --warn: #b3540a;
+        --ring-track: #dde5ec;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e151c;
+          --panel: #18222c;
+          --ink: #eef4f9;
+          --sub: #9db0bf;
+          --line: #2b3a47;
+          --accent: #4da3e8;
+          --accent-ink: #08131d;
+          --accent-soft: #1d3247;
+          --go: #3ecf8e;
+          --go-soft: #173528;
+          --warn: #f0a35e;
+          --ring-track: #2b3a47;
+        }
+      }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans",
+          "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        min-height: 100dvh;
+        transition: background-color 0.12s linear;
+      }
+      main {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 20px 18px 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 22px;
+      }
+
+      /* ---- timer face ---- */
+      .face {
+        position: relative;
+        width: min(78vw, 340px);
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+      }
+      .face svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+      .ring-track { fill: none; stroke: var(--ring-track); stroke-width: 10; }
+      .ring-bar {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 10;
+        stroke-linecap: round;
+        transition: stroke-dashoffset 0.15s linear;
+      }
+      body.running .ring-bar { stroke: var(--go); }
+      body.soon .ring-bar { stroke: var(--warn); }
+      .face-inner { text-align: center; padding: 0 12px; }
+      .time {
+        font-size: clamp(64px, 20vw, 96px);
+        font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: 0.01em;
+        font-variant-numeric: tabular-nums;
+      }
+      .status {
+        margin-top: 6px;
+        font-size: 17px;
+        color: var(--sub);
+        min-height: 1.4em;
+      }
+      body.soon .time { color: var(--warn); }
+
+      /* ---- controls ---- */
+      .row { display: flex; gap: 12px; width: 100%; justify-content: center; flex-wrap: wrap; }
+      button {
+        font: inherit;
+        border: 1.5px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 16px;
+        cursor: pointer;
+        min-height: 56px;
+        padding: 10px 18px;
+        font-size: 19px;
+        font-weight: 600;
+      }
+      button:active { transform: scale(0.98); }
+      button:disabled { opacity: 0.45; cursor: default; transform: none; }
+
+      .presets button { flex: 1; max-width: 150px; font-size: 24px; min-height: 68px; }
+      .presets button[aria-pressed="true"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+      }
+
+      .main-btn {
+        width: 100%;
+        max-width: 420px;
+        min-height: 76px;
+        font-size: 27px;
+        font-weight: 700;
+        border-radius: 20px;
+        background: var(--go);
+        border-color: var(--go);
+        color: #fff;
+      }
+      @media (prefers-color-scheme: dark) { .main-btn { color: #06130c; } }
+      .main-btn.pause { background: var(--warn); border-color: var(--warn); color: #fff; }
+      .sub-btn { flex: 1; max-width: 204px; }
+
+      .sound-row { align-items: stretch; }
+      .seg {
+        display: flex;
+        flex: 1.4;
+        max-width: 300px;
+        border: 1.5px solid var(--line);
+        border-radius: 16px;
+        overflow: hidden;
+        background: var(--panel);
+      }
+      .seg button {
+        flex: 1;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        font-size: 17px;
+        padding: 10px 4px;
+        white-space: nowrap;
+      }
+      .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+      .test-btn { flex: 1; max-width: 160px; font-size: 18px; }
+
+      .note {
+        font-size: 15px;
+        line-height: 1.7;
+        color: var(--sub);
+        text-align: center;
+        margin: 0;
+        max-width: 460px;
+      }
+      .note b { color: var(--ink); }
+
+      /* ---- help ---- */
+      details {
+        width: 100%;
+        background: var(--panel);
+        border: 1.5px solid var(--line);
+        border-radius: 16px;
+        padding: 4px 18px;
+      }
+      summary {
+        font-size: 18px;
+        font-weight: 700;
+        padding: 14px 0;
+        cursor: pointer;
+        min-height: 32px;
+      }
+      details .help-body { font-size: 16px; line-height: 1.85; padding-bottom: 16px; }
+      details ol { margin: 6px 0 10px; padding-left: 1.4em; }
+      details p { margin: 8px 0; }
+
+      /* ---- finished: flash ---- */
+      body.finished { animation: flash 0.9s steps(1, end) infinite; }
+      @keyframes flash {
+        0%, 49% { background-color: #d92323; }
+        50%, 100% { background-color: #ffffff; }
+      }
+      body.finished .time, body.finished .status { color: #d92323; }
+      body.finished .ring-bar { stroke: #d92323; }
+      body.finished .ring-track { stroke: rgba(217, 35, 35, 0.25); }
+      body.finished .main-btn {
+        background: #d92323;
+        border-color: #fff;
+        color: #fff;
+        box-shadow: 0 0 0 4px #d92323;
+      }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px;
+        overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="face" aria-live="off">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="ring-track" cx="100" cy="100" r="90"></circle>
+          <circle class="ring-bar" id="ring" cx="100" cy="100" r="90"></circle>
+        </svg>
+        <div class="face-inner">
+          <div class="time" id="time">3:00</div>
+          <div class="status" id="status">時間を選んでスタート</div>
+        </div>
+      </div>
+
+      <div class="row presets" role="group" aria-label="時間のプリセット">
+        <button type="button" data-min="1" aria-pressed="false">1分</button>
+        <button type="button" data-min="3" aria-pressed="true">3分</button>
+        <button type="button" data-min="5" aria-pressed="false">5分</button>
+      </div>
+
+      <button type="button" class="main-btn" id="mainBtn">スタート</button>
+
+      <div class="row">
+        <button type="button" class="sub-btn" id="resetBtn">リセット</button>
+        <button type="button" class="sub-btn" id="plusBtn">＋1分</button>
+      </div>
+
+      <div class="row sound-row">
+        <div class="seg" role="group" aria-label="音の種類">
+          <button type="button" id="sndBeep" aria-pressed="true">電子音</button>
+          <button type="button" id="sndChime" aria-pressed="false">チャイム</button>
+        </div>
+        <button type="button" class="test-btn" id="testBtn">▶ 音を試す</button>
+      </div>
+
+      <p class="note">
+        残り<b>30秒</b>と<b>10秒</b>、<b>終了時</b>に音が鳴ります。終了時は止めるまで音を繰り返して画面が点滅します。<br />
+        スタートを押すと確認音が1回鳴ります。鳴らなかったら、iPhoneの<b>消音スイッチ</b>と<b>音量</b>を確認してください。
+      </p>
+
+      <details>
+        <summary>Safariからいつも簡単に開く方法</summary>
+        <div class="help-body">
+          <p><b>ホーム画面に追加</b>しておくと、アプリのようにアイコンを1回タップするだけで開けます。</p>
+          <ol>
+            <li>Safariでこのタイマーを開く</li>
+            <li>画面下の<b>共有ボタン</b>（四角に上向き矢印）をタップ</li>
+            <li><b>「ホーム画面に追加」</b>を選ぶ</li>
+            <li>名前を確認して<b>「追加」</b>をタップ</li>
+          </ol>
+          <p>次からはホーム画面のアイコンをタップするだけです。Safariのタブや履歴を探す必要がなくなります。</p>
+          <p>ブックマークにしたい場合は、共有ボタンから<b>「ブックマークを追加」</b>を選んでください。Safariのアドレスバーを長押しして「ブックマーク」でも追加できます。</p>
+        </div>
+      </details>
+    </main>
+
+    <audio id="player" preload="auto" playsinline></audio>
+    <div class="sr-only" aria-live="polite" id="live"></div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ============ WAV synthesis ============
+           iPhone Safari often keeps WebAudio (AudioContext) suspended and
+           silences it with the mute switch. Playing a real WAV file through
+           an <audio> element behaves like music playback and is far more
+           reliable, so every sound is rendered to a WAV blob up front. */
+        var SR = 44100;
+
+        function tone(freq, dur, type, vol, glideTo) {
+          // returns Float32Array of one note
+          var n = Math.floor(SR * dur);
+          var out = new Float32Array(n);
+          var phase = 0;
+          for (var i = 0; i < n; i++) {
+            var t = i / SR;
+            var f = glideTo ? freq + (glideTo - freq) * (i / n) : freq;
+            phase += (2 * Math.PI * f) / SR;
+            var s;
+            if (type === "beep") {
+              // bright electronic beep: fundamental + a little 3rd harmonic
+              s = Math.sin(phase) + 0.25 * Math.sin(3 * phase);
+              s /= 1.25;
+              // short fade in/out to avoid clicks
+              var fade = Math.min(1, i / 220, (n - i) / 660);
+              s *= fade;
+            } else {
+              // chime: sine + harmonics with exponential decay
+              s =
+                Math.sin(phase) +
+                0.45 * Math.sin(2 * phase) +
+                0.18 * Math.sin(3.01 * phase) +
+                0.06 * Math.sin(4.16 * phase);
+              s /= 1.69;
+              s *= Math.exp(-3.2 * t) * Math.min(1, i / 110);
+            }
+            out[i] = s * vol;
+          }
+          return out;
+        }
+
+        function silence(dur) {
+          return new Float32Array(Math.floor(SR * dur));
+        }
+
+        function concat(parts) {
+          var total = 0;
+          parts.forEach(function (p) { total += p.length; });
+          var out = new Float32Array(total);
+          var off = 0;
+          parts.forEach(function (p) { out.set(p, off); off += p.length; });
+          return out;
+        }
+
+        function toWavUrl(samples) {
+          var n = samples.length;
+          var buf = new ArrayBuffer(44 + n * 2);
+          var v = new DataView(buf);
+          function str(off, s) {
+            for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i));
+          }
+          str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE");
+          str(12, "fmt "); v.setUint32(16, 16, true);
+          v.setUint16(20, 1, true);            // PCM
+          v.setUint16(22, 1, true);            // mono
+          v.setUint32(24, SR, true);
+          v.setUint32(28, SR * 2, true);       // byte rate
+          v.setUint16(32, 2, true);            // block align
+          v.setUint16(34, 16, true);           // bits
+          str(36, "data"); v.setUint32(40, n * 2, true);
+          for (var i = 0; i < n; i++) {
+            var s = Math.max(-1, Math.min(1, samples[i]));
+            v.setInt16(44 + i * 2, Math.round(s * 32767), true);
+          }
+          return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+        }
+
+        function beeps(count, freq, dur, gap, vol) {
+          var parts = [];
+          for (var i = 0; i < count; i++) {
+            if (i) parts.push(silence(gap));
+            parts.push(tone(freq, dur, "beep", vol));
+          }
+          return concat(parts);
+        }
+
+        function chimes(freqs, spacing, vol) {
+          // overlapping decaying notes
+          var noteDur = 1.1;
+          var total = Math.floor(SR * (spacing * (freqs.length - 1) + noteDur));
+          var out = new Float32Array(total);
+          freqs.forEach(function (f, idx) {
+            var note = tone(f, noteDur, "chime", vol);
+            var off = Math.floor(SR * spacing * idx);
+            for (var i = 0; i < note.length && off + i < total; i++) {
+              out[off + i] += note[i];
+            }
+          });
+          // soft-limit
+          for (var i = 0; i < total; i++) out[i] = Math.tanh(out[i] * 1.15);
+          return out;
+        }
+
+        var SOUNDS = {
+          beep: {
+            check: toWavUrl(beeps(1, 1175, 0.16, 0, 0.85)),
+            warn30: toWavUrl(beeps(2, 988, 0.16, 0.12, 0.9)),
+            warn10: toWavUrl(beeps(3, 1319, 0.14, 0.1, 0.95)),
+            finish: toWavUrl(concat([
+              beeps(4, 1568, 0.2, 0.1, 1.0),
+              silence(0.25),
+              beeps(4, 1568, 0.2, 0.1, 1.0)
+            ]))
+          },
+          chime: {
+            check: toWavUrl(chimes([880], 0, 0.9)),
+            warn30: toWavUrl(chimes([659.25, 523.25], 0.42, 0.95)),
+            warn10: toWavUrl(chimes([659.25, 523.25, 659.25], 0.36, 1.0)),
+            finish: toWavUrl(chimes([659.25, 523.25, 659.25, 783.99, 1046.5], 0.42, 1.0))
+          }
+        };
+
+        var player = document.getElementById("player");
+        var soundKind = "beep";
+
+        function play(kind) {
+          try {
+            player.src = SOUNDS[soundKind][kind];
+            player.currentTime = 0;
+            var p = player.play();
+            if (p && p.catch) p.catch(function () {});
+          } catch (e) { /* ignore */ }
+        }
+
+        function vibrate(pattern) {
+          // Works on Android; iPhone Safari has no Vibration API,
+          // so the flashing screen is the fallback there.
+          try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+        }
+
+        /* ============ Wake lock (keep screen on) ============ */
+        var wakeLock = null;
+        function requestWakeLock() {
+          if (!("wakeLock" in navigator)) return;
+          navigator.wakeLock.request("screen").then(function (lock) {
+            wakeLock = lock;
+          }).catch(function () {});
+        }
+        function releaseWakeLock() {
+          if (wakeLock) {
+            try { wakeLock.release(); } catch (e) {}
+            wakeLock = null;
+          }
+        }
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible" && (state === "running" || state === "finished")) {
+            requestWakeLock();
+          }
+        });
+
+        /* ============ Timer state ============ */
+        var timeEl = document.getElementById("time");
+        var statusEl = document.getElementById("status");
+        var mainBtn = document.getElementById("mainBtn");
+        var resetBtn = document.getElementById("resetBtn");
+        var plusBtn = document.getElementById("plusBtn");
+        var ring = document.getElementById("ring");
+        var live = document.getElementById("live");
+        var CIRC = 2 * Math.PI * 90;
+        ring.style.strokeDasharray = CIRC;
+        ring.style.strokeDashoffset = 0;
+
+        var state = "idle"; // idle | running | paused | finished
+        var totalSec = 180;
+        var remainMs = totalSec * 1000;
+        var endAt = 0;
+        var tickId = null;
+        var repeatId = null;
+        var warned30 = false;
+        var warned10 = false;
+
+        function fmt(ms) {
+          var s = Math.max(0, Math.ceil(ms / 1000));
+          var m = Math.floor(s / 60);
+          var r = s % 60;
+          return m + ":" + (r < 10 ? "0" : "") + r;
+        }
+
+        function render() {
+          timeEl.textContent = fmt(remainMs);
+          var frac = totalSec > 0 ? Math.max(0, Math.min(1, remainMs / (totalSec * 1000))) : 0;
+          ring.style.strokeDashoffset = CIRC * (1 - frac);
+          document.body.classList.toggle("soon",
+            (state === "running" || state === "paused") && remainMs <= 30000 && remainMs > 0);
+        }
+
+        function setStatus(text) { statusEl.textContent = text; }
+
+        function syncButtons() {
+          document.body.classList.toggle("running", state === "running");
+          document.body.classList.toggle("finished", state === "finished");
+          mainBtn.classList.toggle("pause", state === "running");
+          if (state === "idle") mainBtn.textContent = "スタート";
+          else if (state === "running") mainBtn.textContent = "一時停止";
+          else if (state === "paused") mainBtn.textContent = "再開";
+          else if (state === "finished") mainBtn.textContent = "止める";
+          resetBtn.disabled = state === "idle" && remainMs === totalSec * 1000;
+          plusBtn.disabled = state === "finished";
+        }
+
+        function stopTicking() {
+          if (tickId) { clearInterval(tickId); tickId = null; }
+        }
+
+        function startTicking() {
+          stopTicking();
+          tickId = setInterval(tick, 100);
+        }
+
+        function tick() {
+          remainMs = endAt - Date.now();
+          if (remainMs <= 30000 && !warned30 && totalSec > 30) {
+            warned30 = true;
+            play("warn30");
+            vibrate(120);
+            setStatus("残り30秒");
+          }
+          if (remainMs <= 10000 && !warned10 && totalSec > 10) {
+            warned10 = true;
+            play("warn10");
+            vibrate([100, 60, 100]);
+            setStatus("残り10秒");
+          }
+          if (remainMs <= 0) {
+            remainMs = 0;
+            finish();
+          }
+          render();
+        }
+
+        function finish() {
+          state = "finished";
+          stopTicking();
+          setStatus("終了！");
+          live.textContent = "タイマー終了";
+          play("finish");
+          vibrate([300, 120, 300, 120, 500]);
+          // repeat the alarm until the user taps 止める
+          repeatId = setInterval(function () {
+            play("finish");
+            vibrate([300, 120, 300, 120, 500]);
+          }, 2800);
+          render();
+          syncButtons();
+        }
+
+        function stopAlarm() {
+          if (repeatId) { clearInterval(repeatId); repeatId = null; }
+          try { player.pause(); } catch (e) {}
+          vibrate(0);
+        }
+
+        function reset(toIdle) {
+          stopTicking();
+          stopAlarm();
+          state = "idle";
+          remainMs = totalSec * 1000;
+          warned30 = warned10 = false;
+          releaseWakeLock();
+          setStatus("時間を選んでスタート");
+          render();
+          syncButtons();
+        }
+
+        function start() {
+          // Sound check on the tap itself: unlocks <audio> playback on iOS
+          // so the later automatic alarms are allowed to play, and lets the
+          // user confirm right away that sound is coming out.
+          play("check");
+          vibrate(40);
+          state = "running";
+          endAt = Date.now() + remainMs;
+          requestWakeLock();
+          setStatus("計測中…（画面は消えません）");
+          startTicking();
+          render();
+          syncButtons();
+        }
+
+        mainBtn.addEventListener("click", function () {
+          if (state === "idle" || state === "paused") start();
+          else if (state === "running") {
+            remainMs = Math.max(0, endAt - Date.now());
+            state = "paused";
+            stopTicking();
+            releaseWakeLock();
+            setStatus("一時停止中");
+            render();
+            syncButtons();
+          } else if (state === "finished") {
+            reset(true);
+          }
+        });
+
+        resetBtn.addEventListener("click", function () { reset(true); });
+
+        plusBtn.addEventListener("click", function () {
+          if (state === "finished") return;
+          totalSec += 60;
+          remainMs += 60000;
+          if (remainMs > 30000) warned30 = false;
+          if (remainMs > 10000) warned10 = false;
+          if (state === "running") endAt += 60000;
+          clearPresetSelection();
+          render();
+          syncButtons();
+        });
+
+        /* presets */
+        var presetBtns = Array.prototype.slice.call(
+          document.querySelectorAll(".presets button"));
+        function clearPresetSelection() {
+          presetBtns.forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+        }
+        presetBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            stopAlarm();
+            stopTicking();
+            releaseWakeLock();
+            totalSec = parseInt(btn.getAttribute("data-min"), 10) * 60;
+            state = "idle";
+            remainMs = totalSec * 1000;
+            warned30 = warned10 = false;
+            clearPresetSelection();
+            btn.setAttribute("aria-pressed", "true");
+            setStatus("時間を選んでスタート");
+            render();
+            syncButtons();
+          });
+        });
+
+        /* sound kind */
+        var sndBeep = document.getElementById("sndBeep");
+        var sndChime = document.getElementById("sndChime");
+        function setSound(kind) {
+          soundKind = kind;
+          sndBeep.setAttribute("aria-pressed", kind === "beep" ? "true" : "false");
+          sndChime.setAttribute("aria-pressed", kind === "chime" ? "true" : "false");
+        }
+        sndBeep.addEventListener("click", function () { setSound("beep"); play("check"); });
+        sndChime.addEventListener("click", function () { setSound("chime"); play("check"); });
+        document.getElementById("testBtn").addEventListener("click", function () {
+          play("finish");
+          vibrate(80);
+        });
+
+        render();
+        syncButtons();
+      })();
+    </script>
+  </body>
+</html>
