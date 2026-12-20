@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>電光掲示板</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Noto+Sans+JP:wght@500;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: #0a0c0f;
+        color: #f2f4f6;
+        font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, input { font-family: inherit; }
+      button { min-height: 40px; cursor: pointer; }
+
+      .wrap { max-width: 960px; margin: 0 auto; padding: 14px 14px 28px; }
+
+      /* ---------- LED board ---------- */
+      .board-frame {
+        position: relative;
+        background: linear-gradient(180deg, #262a30, #14171b 55%, #1c2025);
+        border: 1px solid #343a42;
+        border-radius: 22px;
+        padding: 10px;
+        box-shadow: 0 18px 44px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08);
+      }
+      .board {
+        position: relative;
+        background: #020403;
+        border-radius: 14px;
+        overflow: hidden;
+        aspect-ratio: 16 / 9;
+        max-height: 430px;
+        min-height: 160px;
+        box-shadow: inset 0 0 0 1px #000, inset 0 0 60px rgba(0,0,0,.9);
+      }
+      .board canvas { display: block; width: 100%; height: 100%; }
+      .board::after {
+        content: ""; position: absolute; inset: 0; pointer-events: none;
+        background: linear-gradient(115deg, rgba(255,255,255,.07) 0%, rgba(255,255,255,0) 32%);
+      }
+      .pause-btn {
+        position: absolute; right: 10px; bottom: 10px; z-index: 3;
+        width: 42px; height: 42px; min-height: 42px; border-radius: 50%;
+        border: 1px solid rgba(255,255,255,.22);
+        background: rgba(10,12,14,.62); color: #fff; font-size: 15px;
+        display: grid; place-items: center; backdrop-filter: blur(4px);
+      }
+      .exit-btn {
+        position: absolute; right: 14px; top: 14px; z-index: 4;
+        width: 46px; height: 46px; min-height: 46px; border-radius: 50%;
+        border: 1px solid rgba(255,255,255,.3);
+        background: rgba(10,12,14,.55); color: #fff; font-size: 19px;
+        display: none; place-items: center;
+      }
+      .rotate-hint {
+        position: absolute; left: 0; right: 0; bottom: 14px; z-index: 3;
+        text-align: center; color: rgba(255,255,255,.75); font-size: 13px;
+        display: none; pointer-events: none; text-shadow: 0 1px 6px #000;
+      }
+
+      /* Fullscreen display mode */
+      body.is-full { overflow: hidden; }
+      body.is-full .board-frame {
+        position: fixed; inset: 0; z-index: 50;
+        border: 0; border-radius: 0; padding: 0; background: #000;
+      }
+      body.is-full .board {
+        height: 100dvh; min-height: 0; max-height: none;
+        aspect-ratio: auto; border-radius: 0;
+      }
+      body.is-full .exit-btn { display: grid; }
+      body.is-full .pause-btn { display: none; }
+      @media (orientation: portrait) {
+        body.is-full .board-frame {
+          inset: auto; top: 50%; left: 50%;
+          width: 100vh; width: 100dvh;
+          height: 100vw; height: 100dvw;
+          transform: translate(-50%, -50%) rotate(90deg);
+        }
+        body.is-full .board { height: 100%; }
+        body.is-full .rotate-hint { display: block; }
+      }
+      /* Native fullscreen already fills the screen: the CSS rotation
+         fallback must not fight the UA fullscreen sizing. */
+      body.is-full.is-native-full .board-frame {
+        inset: 0; top: 0; left: 0;
+        width: 100%; height: 100%;
+        transform: none;
+      }
+      body.is-full.is-native-full .board { height: 100%; }
+
+      .under-board {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; margin: 12px 2px 0;
+      }
+      .under-board p { margin: 0; color: #9aa3ad; font-size: 13px; line-height: 1.5; }
+      .show-btn {
+        flex: none; border: 0; border-radius: 999px;
+        background: #22c55e; color: #04150a;
+        font-size: 16px; font-weight: 900; padding: 13px 22px; min-height: 50px;
+        box-shadow: 0 6px 22px rgba(34,197,94,.35);
+      }
+      .show-btn:active { transform: scale(.97); }
+
+      /* ---------- Controls ---------- */
+      .panel {
+        margin-top: 18px; background: #15181d; border: 1px solid #262b32;
+        border-radius: 18px; padding: 18px 16px 20px;
+      }
+      .field + .field { margin-top: 22px; }
+      .field > label, .field > .label {
+        display: block; font-size: 13px; font-weight: 700; color: #aeb6c0;
+        margin-bottom: 9px; letter-spacing: .04em;
+      }
+      .msg-input {
+        width: 100%; min-height: 58px; border-radius: 13px;
+        border: 1.5px solid #333a43; background: #0c0e11; color: #fff;
+        font-size: 21px; font-weight: 700; padding: 12px 14px; outline: none;
+      }
+      .msg-input:focus { border-color: #22c55e; }
+      .msg-input::placeholder { color: #5b646f; font-weight: 500; }
+
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        border: 1px solid #333a43; background: #1d2127; color: #e8ebee;
+        border-radius: 999px; padding: 9px 15px; font-size: 15px; font-weight: 700;
+        min-height: 42px;
+      }
+      .chip:active { background: #2a3038; }
+
+      .swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+      .swatch {
+        width: 46px; height: 46px; min-height: 46px; border-radius: 50%;
+        border: 2px solid rgba(255,255,255,.18); padding: 0; position: relative;
+      }
+      .swatch[aria-pressed="true"] {
+        border-color: #fff;
+        box-shadow: 0 0 0 3px #15181d, 0 0 0 5.5px #fff;
+      }
+      .sw-rainbow { background: conic-gradient(#ff4d4d, #ffb84d, #f7e94d, #4dff7a, #4dd8ff, #b44dff, #ff4dd2, #ff4d4d); }
+
+      .segmented {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+        background: #0c0e11; border: 1px solid #2b313a; border-radius: 13px; padding: 4px;
+      }
+      .segmented button {
+        border: 0; border-radius: 9px; background: transparent; color: #9aa3ad;
+        font-size: 15px; font-weight: 700; min-height: 44px;
+      }
+      .segmented button[aria-pressed="true"] { background: #2b323c; color: #fff; }
+
+      .slider-row { display: flex; align-items: center; gap: 14px; }
+      .slider-row .end { font-size: 12px; color: #7d8691; flex: none; }
+      input[type="range"] {
+        flex: 1; min-width: 0; height: 40px; margin: 0;
+        -webkit-appearance: none; appearance: none; background: transparent;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 6px; border-radius: 3px; background: #333a43;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%;
+        background: #22c55e; border: 3px solid #0c0e11; margin-top: -11px;
+        box-shadow: 0 2px 8px rgba(0,0,0,.5);
+      }
+      input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: #333a43; }
+      input[type="range"]::-moz-range-thumb {
+        width: 22px; height: 22px; border-radius: 50%;
+        background: #22c55e; border: 3px solid #0c0e11;
+      }
+      .field.disabled { opacity: .35; pointer-events: none; }
+
+      .note { margin: 16px 4px 0; color: #7d8691; font-size: 13px; line-height: 1.7; }
+
+      @media (min-width: 720px) {
+        .wrap { padding-top: 22px; }
+        .board { height: min(52dvh, 460px); aspect-ratio: auto; }
+        .panel { padding: 22px 22px 24px; }
+      }
+
+      @media (orientation: landscape) and (max-height: 560px) {
+        .wrap {
+          max-width: none; height: 100dvh; padding: 12px;
+          display: grid; gap: 10px 14px;
+          grid-template-columns: minmax(0, 1.7fr) minmax(270px, 1fr);
+          grid-template-rows: minmax(0, 1fr) auto;
+          grid-template-areas: "board panel" "under panel";
+        }
+        .board-frame { grid-area: board; display: flex; min-height: 0; }
+        .board { flex: 1; height: auto; min-height: 0; aspect-ratio: auto; }
+        .under-board { grid-area: under; margin: 0; }
+        .panel {
+          grid-area: panel; margin-top: 0;
+          overflow-y: auto; max-height: calc(100dvh - 24px);
+        }
+        .note { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="board-frame" id="boardFrame">
+        <div class="board" id="board">
+          <canvas id="led" aria-label="電光掲示板の表示"></canvas>
+          <button class="pause-btn" id="pauseBtn" type="button" aria-label="一時停止">❚❚</button>
+          <button class="exit-btn" id="exitBtn" type="button" aria-label="全画面を閉じる">✕</button>
+          <div class="rotate-hint">スマホを横に持ってね</div>
+        </div>
+      </div>
+
+      <div class="under-board">
+        <p>表示は横向きが基本だよ。<br />応援・お祝い・待ち合わせに。</p>
+        <button class="show-btn" id="showBtn" type="button">横向きで見せる</button>
+      </div>
+
+      <section class="panel" aria-label="掲示板の設定">
+        <div class="field">
+          <label for="msg">メッセージ</label>
+          <input class="msg-input" id="msg" type="text" value="おめでとう！" maxlength="60"
+                 placeholder="光らせたい文字を入れてね" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <span class="label">テンプレート</span>
+          <div class="chips" id="chips"></div>
+        </div>
+
+        <div class="field">
+          <span class="label">色</span>
+          <div class="swatches" id="swatches"></div>
+        </div>
+
+        <div class="field">
+          <span class="label">動き</span>
+          <div class="segmented" id="modes" role="group" aria-label="動き">
+            <button type="button" data-mode="scroll" aria-pressed="true">流れる</button>
+            <button type="button" data-mode="static" aria-pressed="false">止まる</button>
+            <button type="button" data-mode="blink" aria-pressed="false">点滅</button>
+          </div>
+        </div>
+
+        <div class="field" id="speedField">
+          <label for="speed">流れる速さ</label>
+          <div class="slider-row">
+            <span class="end">ゆっくり</span>
+            <input type="range" id="speed" min="1" max="10" step="1" value="5" />
+            <span class="end">はやい</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="size">文字の大きさ</label>
+          <div class="slider-row">
+            <span class="end">小さい</span>
+            <input type="range" id="size" min="60" max="130" step="5" value="100" />
+            <span class="end">大きい</span>
+          </div>
+        </div>
+      </section>
+
+      <p class="note">全画面表示中は右上の ✕ で戻れるよ。スマホが縦のままでも、表示は横向きになる。文字を変えると、その場で掲示板に反映される。</p>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var COLORS = [
+          { id: "rainbow", name: "レインボー", value: null },
+          { id: "green",   name: "緑",         value: "#2eff6a" },
+          { id: "cyan",    name: "水色",       value: "#2ee6ff" },
+          { id: "pink",    name: "ピンク",     value: "#ff5fc8" },
+          { id: "yellow",  name: "黄色",       value: "#ffe93d" },
+          { id: "orange",  name: "オレンジ",   value: "#ff9a2e" },
+          { id: "red",     name: "赤",         value: "#ff4040" },
+          { id: "white",   name: "白",         value: "#ffffff" }
+        ];
+
+        var TEMPLATES = [
+          { text: "おめでとう！",       color: "rainbow" },
+          { text: "がんばれ！",         color: "yellow" },
+          { text: "ありがとう",         color: "pink" },
+          { text: "お疲れさま",         color: "green" },
+          { text: "乾杯！",             color: "cyan" },
+          { text: "HAPPY BIRTHDAY",     color: "rainbow" },
+          { text: "ようこそ！",         color: "white" },
+          { text: "ここだよ！",         color: "red" },
+          { text: "大好き",             color: "pink" },
+          { text: "ファイト！",         color: "orange" }
+        ];
+
+        var state = {
+          text: "おめでとう！",
+          colorId: "rainbow",
+          mode: "scroll",       // scroll | static | blink
+          speed: 5,             // 1..10
+          size: 100,            // percent
+          paused: false
+        };
+
+        var board = document.getElementById("board");
+        var canvas = document.getElementById("led");
+        var ctx = canvas.getContext("2d");
+        var msgInput = document.getElementById("msg");
+        var pauseBtn = document.getElementById("pauseBtn");
+
+        /* ---------- LED bitmap ----------
+           The board is a fixed dot grid: 36 rows tall, with a character
+           about 25 dots high. The finer grid plus a lighter font weight
+           keeps strokes thin, so the counters and gaps inside kana/kanji
+           stay open instead of filling in and looking crushed. The
+           message is rendered once to an offscreen canvas in dot units,
+           sampled by coverage, and each frame lights dots from that grid,
+           so scrolling moves by whole dot columns like a real LED sign. */
+        var BOARD_ROWS = 36;
+        var GLYPH_DOTS = 25; // character height in dots at size 100%
+        var view = { w: 0, h: 0, pitch: 8, cols: 0, rows: BOARD_ROWS };
+        var bitmap = null; // { cols, rows, data:Uint8Array }
+        var offsetCols = 0; // left edge of the text, in board columns
+
+        function rasterize(text, glyphDots) {
+          var SS = 10; // offscreen pixels per dot
+          var fontPx = glyphDots * SS;
+          var off = document.createElement("canvas");
+          var octx = off.getContext("2d");
+          // Weight 700 (not 800) and no outline stroke: fattening the
+          // glyph was what closed up the gaps inside each character.
+          var font = '700 ' + fontPx + 'px "Noto Sans JP","M PLUS Rounded 1c","Hiragino Kaku Gothic ProN",sans-serif';
+          octx.font = font;
+          // A touch of letter-spacing so neighbouring characters do not
+          // run together into one solid mass.
+          try { octx.letterSpacing = Math.round(fontPx * 0.05) + "px"; } catch (e) {}
+          var textW = octx.measureText(text).width;
+          off.width = Math.max(SS, Math.ceil(textW + fontPx * 0.3));
+          off.height = Math.max(SS, Math.ceil(fontPx * 1.3));
+          octx.font = font;
+          try { octx.letterSpacing = Math.round(fontPx * 0.05) + "px"; } catch (e) {}
+          octx.textBaseline = "middle";
+          octx.textAlign = "center";
+          octx.fillStyle = "#fff";
+          octx.fillText(text, off.width / 2, off.height / 2 + fontPx * 0.02);
+
+          var img;
+          try {
+            img = octx.getImageData(0, 0, off.width, off.height);
+          } catch (e) {
+            return null;
+          }
+          var cols = Math.ceil(off.width / SS);
+          var rows = Math.ceil(off.height / SS);
+          var data = new Uint8Array(cols * rows);
+          var px = img.data;
+          for (var r = 0; r < rows; r++) {
+            for (var c = 0; c < cols; c++) {
+              // Coverage sampling: a dot lights when a fair share of its
+              // cell is covered by the glyph.
+              var covered = 0, sampled = 0;
+              var x0 = c * SS, y0 = r * SS;
+              for (var y = y0; y < Math.min(y0 + SS, off.height); y += 2) {
+                var rowBase = y * off.width;
+                for (var x = x0; x < Math.min(x0 + SS, off.width); x += 2) {
+                  sampled++;
+                  if (px[(rowBase + x) * 4 + 3] > 128) covered++;
+                }
+              }
+              // 0.36 (not 0.3): edge dots that are only lightly covered
+              // stay dark, which thins every stroke by a fraction of a dot.
+              data[r * cols + c] = sampled && covered / sampled >= 0.36 ? 1 : 0;
+            }
+          }
+          return { cols: cols, rows: rows, data: data };
+        }
+
+        function buildBitmap() {
+          var text = state.text.trim() || "　";
+          if (!view.w || !view.h) return;
+          var glyphDots = Math.min(GLYPH_DOTS * (state.size / 100), view.rows - 2);
+          bitmap = rasterize(text, glyphDots);
+          if (!bitmap) return;
+          // In static / blink mode, shrink so the whole message fits.
+          if (state.mode !== "scroll" && bitmap.cols > view.cols - 2) {
+            glyphDots = Math.max(6, glyphDots * ((view.cols - 2) / bitmap.cols));
+            bitmap = rasterize(text, glyphDots) || bitmap;
+          }
+          if (state.mode === "scroll") {
+            // Keep the current position if it is still on the cycle.
+            if (offsetCols > view.cols || offsetCols < -bitmap.cols) {
+              offsetCols = view.cols;
+            }
+          } else {
+            offsetCols = Math.round((view.cols - bitmap.cols) / 2);
+          }
+        }
+
+        function resize() {
+          // clientWidth/Height ignore the 90-degree rotation used for
+          // portrait fullscreen, unlike getBoundingClientRect.
+          var w = Math.max(50, board.clientWidth);
+          var h = Math.max(50, board.clientHeight);
+          if (w === view.w && h === view.h) return;
+          view.w = w; view.h = h;
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          // 36 rows tall in landscape; the width cap keeps a portrait
+          // board (native fullscreen without rotation) at 38+ columns
+          // with the line centered instead of one giant clipped glyph.
+          view.pitch = Math.min(h / BOARD_ROWS, w / 38);
+          view.cols = Math.floor(w / view.pitch);
+          view.rows = Math.floor(h / view.pitch);
+          buildBitmap();
+        }
+
+        function currentColor(col, timeMs) {
+          if (state.colorId === "rainbow") {
+            var hue = (col * 3.5 + timeMs / 28) % 360;
+            return "hsl(" + hue + ",100%,62%)";
+          }
+          for (var i = 0; i < COLORS.length; i++) {
+            if (COLORS[i].id === state.colorId) return COLORS[i].value;
+          }
+          return "#2eff6a";
+        }
+
+        var lastTime = 0;
+        function frame(timeMs) {
+          requestAnimationFrame(frame);
+          // Follow size changes (fullscreen, rotation, dynamic viewport)
+          // even if no resize event fired, so the grid never goes stale.
+          if (board.clientWidth !== view.w || board.clientHeight !== view.h) resize();
+          if (!view.w) return;
+          var dt = Math.min(0.05, (timeMs - lastTime) / 1000 || 0);
+          lastTime = timeMs;
+
+          if (bitmap && state.mode === "scroll" && !state.paused) {
+            var colsPerSec = 5 + state.speed * 3.3; // finer grid: more columns/sec for the same visual speed
+            offsetCols -= colsPerSec * dt;
+            if (offsetCols < -bitmap.cols) offsetCols = view.cols;
+          }
+
+          var pitch = view.pitch;
+          var originX = (view.w - view.cols * pitch) / 2 + pitch / 2;
+          var originY = (view.h - view.rows * pitch) / 2 + pitch / 2;
+
+          ctx.fillStyle = "#020403";
+          ctx.fillRect(0, 0, view.w, view.h);
+
+          // Unlit dots
+          ctx.fillStyle = "rgba(255,255,255,0.05)";
+          ctx.beginPath();
+          var rOff = pitch * 0.16;
+          for (var r = 0; r < view.rows; r++) {
+            var y = originY + r * pitch;
+            for (var c = 0; c < view.cols; c++) {
+              var x = originX + c * pitch;
+              ctx.moveTo(x + rOff, y);
+              ctx.arc(x, y, rOff, 0, Math.PI * 2);
+            }
+          }
+          ctx.fill();
+
+          if (!bitmap) return;
+
+          // Blink: lit for 0.75s, dark for 0.35s
+          var alpha = 1;
+          if (state.mode === "blink") {
+            alpha = (timeMs % 1100) < 750 ? 1 : 0.06;
+          }
+          if (state.paused && state.mode === "scroll") alpha = 1;
+
+          var topRow = Math.round((view.rows - bitmap.rows) / 2);
+          var startCol = Math.round(offsetCols);
+
+          // Glow pass, then bright core pass. The core is kept well
+          // inside its cell (0.40 of the pitch) so a visible dark gap
+          // remains between dots and strokes read as thin lines of
+          // light rather than one solid blob.
+          for (var pass = 0; pass < 2; pass++) {
+            var radius = pass === 0 ? pitch * 0.54 : pitch * 0.4;
+            ctx.globalAlpha = pass === 0 ? alpha * 0.13 : alpha;
+            var lastFill = null;
+            for (var br = 0; br < bitmap.rows; br++) {
+              var boardRow = topRow + br;
+              if (boardRow < 0 || boardRow >= view.rows) continue;
+              var by = originY + boardRow * pitch;
+              var rowBase = br * bitmap.cols;
+              for (var bc = 0; bc < bitmap.cols; bc++) {
+                if (!bitmap.data[rowBase + bc]) continue;
+                var boardCol = startCol + bc;
+                if (boardCol < 0 || boardCol >= view.cols) continue;
+                var fill = currentColor(boardCol, timeMs);
+                if (fill !== lastFill) { ctx.fillStyle = fill; lastFill = fill; }
+                ctx.beginPath();
+                ctx.arc(originX + boardCol * pitch, by, radius, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        /* ---------- Controls ---------- */
+        var chipsEl = document.getElementById("chips");
+        TEMPLATES.forEach(function (t) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "chip";
+          b.textContent = t.text;
+          b.addEventListener("click", function () {
+            state.text = t.text;
+            msgInput.value = t.text;
+            setColor(t.color);
+            restartScroll();
+            buildBitmap();
+          });
+          chipsEl.appendChild(b);
+        });
+
+        var swatchesEl = document.getElementById("swatches");
+        var swatchBtns = {};
+        COLORS.forEach(function (col) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "swatch" + (col.id === "rainbow" ? " sw-rainbow" : "");
+          if (col.value) {
+            b.style.background = col.value;
+            b.style.boxShadow = "0 0 14px " + col.value + "66";
+          }
+          b.setAttribute("aria-label", "色：" + col.name);
+          b.setAttribute("aria-pressed", col.id === state.colorId ? "true" : "false");
+          b.addEventListener("click", function () { setColor(col.id); });
+          swatchesEl.appendChild(b);
+          swatchBtns[col.id] = b;
+        });
+
+        function setColor(id) {
+          state.colorId = id;
+          COLORS.forEach(function (col) {
+            swatchBtns[col.id].setAttribute("aria-pressed", col.id === id ? "true" : "false");
+          });
+        }
+
+        function restartScroll() {
+          // Start part-way in so the new message is visible immediately,
+          // not a blank board with a dot entering from the edge.
+          if (state.mode === "scroll") offsetCols = Math.round(view.cols * 0.12);
+        }
+
+        msgInput.addEventListener("input", function () {
+          state.text = msgInput.value;
+          buildBitmap();
+        });
+
+        var modeBtns = document.querySelectorAll("#modes button");
+        var speedField = document.getElementById("speedField");
+        modeBtns.forEach(function (b) {
+          b.addEventListener("click", function () {
+            state.mode = b.getAttribute("data-mode");
+            modeBtns.forEach(function (x) {
+              x.setAttribute("aria-pressed", x === b ? "true" : "false");
+            });
+            speedField.classList.toggle("disabled", state.mode !== "scroll");
+            restartScroll();
+            buildBitmap();
+          });
+        });
+
+        document.getElementById("speed").addEventListener("input", function (e) {
+          state.speed = Number(e.target.value);
+        });
+        document.getElementById("size").addEventListener("input", function (e) {
+          state.size = Number(e.target.value);
+          buildBitmap();
+        });
+
+        pauseBtn.addEventListener("click", function () {
+          state.paused = !state.paused;
+          pauseBtn.textContent = state.paused ? "▶" : "❚❚";
+          pauseBtn.setAttribute("aria-label", state.paused ? "再生" : "一時停止");
+        });
+
+        /* ---------- Fullscreen ---------- */
+        var frameEl = document.getElementById("boardFrame");
+        var wakeLock = null;
+
+        function lockLandscape() {
+          try {
+            if (screen.orientation && screen.orientation.lock) {
+              var p = screen.orientation.lock("landscape");
+              if (p && p.catch) p.catch(function () { /* CSS rotation covers it */ });
+            }
+          } catch (e) { /* CSS rotation covers it */ }
+        }
+        function unlockOrientation() {
+          try {
+            if (screen.orientation && screen.orientation.unlock) {
+              screen.orientation.unlock();
+            }
+          } catch (e) { /* nothing to undo */ }
+        }
+
+        function enterFull() {
+          document.body.classList.add("is-full");
+          // Show the message right away instead of a blank board while
+          // it scrolls in from the edge.
+          requestAnimationFrame(function () {
+            resize();
+            if (state.mode === "scroll") offsetCols = Math.round(view.cols * 0.3);
+          });
+          if (frameEl.requestFullscreen) {
+            var p = frameEl.requestFullscreen();
+            if (p && p.then) {
+              p.then(lockLandscape).catch(function () { /* CSS fallback already applied */ });
+            } else {
+              lockLandscape();
+            }
+          } else {
+            lockLandscape();
+          }
+          if (navigator.wakeLock && navigator.wakeLock.request) {
+            navigator.wakeLock.request("screen").then(function (lock) {
+              wakeLock = lock;
+            }).catch(function () { /* not critical */ });
+          }
+          setTimeout(resize, 60);
+          setTimeout(resize, 400); // after any orientation-lock transition
+        }
+
+        function exitFull() {
+          document.body.classList.remove("is-full");
+          document.body.classList.remove("is-native-full");
+          unlockOrientation();
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(function () {});
+          }
+          if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
+          setTimeout(resize, 60);
+        }
+
+        document.getElementById("showBtn").addEventListener("click", enterFull);
+        document.getElementById("exitBtn").addEventListener("click", exitFull);
+        document.addEventListener("fullscreenchange", function () {
+          document.body.classList.toggle("is-native-full", !!document.fullscreenElement);
+          if (!document.fullscreenElement && document.body.classList.contains("is-full")) {
+            // User swiped / pressed Esc out of native fullscreen.
+            document.body.classList.remove("is-full");
+            unlockOrientation();
+            if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
+          }
+          setTimeout(resize, 60);
+          setTimeout(resize, 400);
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape" && document.body.classList.contains("is-full")) exitFull();
+        });
+
+        /* ---------- Start ---------- */
+        if (window.ResizeObserver) {
+          new ResizeObserver(resize).observe(board);
+        }
+        window.addEventListener("resize", resize);
+        window.addEventListener("orientationchange", function () { setTimeout(resize, 120); });
+
+        resize();
+        restartScroll();
+        // Start part-way in so the message is visible right away.
+        offsetCols = Math.round(view.cols * 0.12);
+        requestAnimationFrame(frame);
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(function () { buildBitmap(); });
+        }
+      })();
+    </script>
+  </body>
+</html>
