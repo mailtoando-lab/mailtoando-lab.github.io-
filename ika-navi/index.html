@@ -39,7 +39,7 @@ function render(){
  +'</div></div>').join('');
 }
 q.addEventListener('input',render);
-Promise.all(['data2.json','genbun.json','giji_by.json','shinsa_by.json','kokuho_by.json','yaku.json','tekiyo.json','tekiyo_full.json'].map(f=>fetch(f).then(r=>r.json())))
-.then(a=>{[D,G,GJ,SH,KH,Y,TK,TF]=a;render()})
+Promise.all(['data2.json','genbun.json','giji_by.json','shinsa_by.json','kokuho_by.json','yaku.json','tekiyo.json','tekiyo_full1.json','tekiyo_full2.json','tekiyo_full3.json','tekiyo_full4.json','tekiyo_full5.json'].map(f=>fetch(f).then(r=>r.json())))
+.then(a=>{[D,G,GJ,SH,KH,Y,TK]=a;TF=Object.assign({},...a.slice(7));render()})
 .catch(e=>{count.textContent='データの読み込みに失敗しました。再読み込みしてください。'});
 </script></body></html>
