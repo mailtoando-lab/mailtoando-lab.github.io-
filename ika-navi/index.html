@@ -47,7 +47,7 @@ function render(){
  +'</div></div>').join('');
 }
 q.addEventListener('input',render);
-Promise.all(['data2.json','genbun.json','giji_by.json','shinsa_by.json','kokuho_by.json','yaku.json','tekiyo.json','tekiyo_full1.json','tekiyo_full2.json','tekiyo_full3.json','tekiyo_full4.json','tekiyo_full5.json','youhou1.json','youhou2.json','youhou3.json','youhou4.json','genbun_seg1.json','ryuui1.json','ryuui2.json','ryuui_seg1.json','badge1.json','badge2.json','badge3.json','badge4.json','sub_idx.json'].map(f=>fetch(f).then(r=>r.json())))
-.then(a=>{[D,G,GJ,SH,KH,Y,TK]=a;TF=Object.assign({},...a.slice(7,12));YH=Object.assign({},...a.slice(12,16));GS=a[16];RY=Object.assign({},a[17],a[18]);RS=a[19];BD=Object.assign({},...a.slice(20,24));SI=a[24];render()})
+Promise.all(['data2.json','genbun.json','giji_by.json','shinsa_by.json','kokuho_by.json','yaku.json','tekiyo.json','tekiyo_full1.json','tekiyo_full2.json','tekiyo_full3.json','tekiyo_full4.json','tekiyo_full5.json','youhou1.json','youhou2.json','youhou3.json','youhou4.json','genbun_seg1.json','ryuui1.json','ryuui2.json','ryuui_seg1.json','ryuui_seg2.json','badge1.json','badge2.json','badge3.json','badge4.json','sub_idx.json'].map(f=>fetch(f).then(r=>r.json())))
+.then(a=>{[D,G,GJ,SH,KH,Y,TK]=a;TF=Object.assign({},...a.slice(7,12));YH=Object.assign({},...a.slice(12,16));GS=a[16];RY=Object.assign({},a[17],a[18]);RS=Object.assign({},a[19],a[20]);BD=Object.assign({},...a.slice(21,25));SI=a[25];render()})
 .catch(e=>{count.textContent='データの読み込みに失敗しました。再読み込みしてください。'});
 </script></body></html>
