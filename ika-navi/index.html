@@ -58,19 +58,24 @@ function gatherEntries(map,sec){const out=[],seen={};
  return out}
 function filteredEntries(map,r){return r[4]?gatherEntries(map,r[4]).filter(x=>entryMatch(x,r)):[]}
 const q=document.getElementById('q'),list=document.getElementById('list'),count=document.getElementById('count');
-function norm(s){return s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).toLowerCase()}
+function norm(s){return String(s||'').normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s　・･\-―－—]/g,'').toLowerCase()}
+function rank(r,nt){const n=norm(r[1]);return n===nt?0:n.startsWith(nt)?1:r[0]===nt?0:2}
+function buildSearchIndex(){for(const r of D)r._s=norm(r[1]+r[2]+r[0]+(r[4]||''));
+ for(const r of Y){const k=TK[r[0]];r._s=norm(r[1]+r[2]+r[0]+r[5]+(k?k[0]+k[1]+k[2]:'')+(TF[r[0]]||'')+(YH[r[0]]||''))}}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function render(){
  const t=q.value.trim(); if(!t){list.innerHTML='';count.textContent='診療行為 '+D.length.toLocaleString()+'件／医薬品 '+Y.length.toLocaleString()+'件。キーワードを入れてください。';return}
- const nt=norm(t);
- const hits=D.filter(r=>r[1].includes(t)||r[0].includes(t)||norm(r[2]).includes(nt)).slice(0,100);
- const yh=Y.filter(r=>{const k=TK[r[0]];return r[1].includes(t)||r[0].includes(t)||norm(r[2]).includes(nt)||r[5].includes(t)||(TF[r[0]]&&TF[r[0]].includes(t))||(YH[r[0]]&&YH[r[0]].includes(t))||(k&&(k[0].includes(t)||k[1].includes(t)||k[2].includes(t)))}).slice(0,100);
- count.textContent='診療行為 '+hits.length+'件／医薬品 '+yh.length+'件'+(hits.length>=100||yh.length>=100?'（各先頭100件まで）':'');
+ const terms=t.split(/[\s　]+/).map(norm).filter(Boolean);const nt=terms.join('');
+ const match=r=>terms.every(x=>r._s.includes(x));
+ const hitsAll=D.filter(match).sort((a,b)=>rank(a,nt)-rank(b,nt)||a[1].length-b[1].length);
+ const yhAll=Y.filter(match).sort((a,b)=>rank(a,nt)-rank(b,nt)||a[1].length-b[1].length);
+ const hits=hitsAll.slice(0,100),yh=yhAll.slice(0,100);
+ count.textContent='診療行為 '+hitsAll.length.toLocaleString()+'件／医薬品 '+yhAll.length.toLocaleString()+'件'+(hitsAll.length>100||yhAll.length>100?'（各先頭100件まで表示）':'');
  list.innerHTML=yh.map((r,i)=>{const k=TK[r[0]];return '<div class="card"><div class="row" onclick="var g=document.getElementById(\'y'+i+'\');g.style.display=g.style.display==\'block\'?\'none\':\'block\'"><div><div class="name">'+esc(r[1])+'</div><div class="code">医薬品コード '+r[0]+(r[5]?' ／ '+esc(r[5]):'')+'</div></div><div class="pt">'+parseFloat(r[3]).toLocaleString()+'<small> 円/'+esc(r[4])+'</small></div></div><div class="gen" id="y'+i+'">'
  +(TF[r[0]]?'<b>効能又は効果（全文）</b>\n'+esc(TF[r[0]])+'\n\n':'')+(YH[r[0]]?'<b>用法及び用量</b>\n'+esc(YH[r[0]])+'\n\n':'')+(k?'<b>適応（要約）</b>'+(k[0]?'\n成分：'+esc(k[0]):'')+(k[1]?'\n効能：'+esc(k[1]):'')+(k[2]?'\n対象疾患：'+esc(k[2]):'')+(k[3]?'\n\n<a href="https://www.pmda.go.jp/PmdaSearch/iyakuDetail/GeneralList/'+k[3]+'" target="_blank" rel="noopener">PMDA添付文書で公式の効能又は効果を確認</a>':''):'適応データは未収録です。')
  +'</div></div>'}).join('')
  +hits.map((r,i)=>'<div class="card"><div class="row" onclick="var g=document.getElementById(\'g'+i+'\');g.style.display=g.style.display==\'block\'?\'none\':\'block\'"><div><div class="name">'+esc(r[1])+'</div><div class="code">コード '+r[0]+(r[4]?' ／ 区分番号 '+r[4]:'')+'</div></div><div class="pt">'+parseFloat(r[3]).toLocaleString()+'<small> 点</small></div></div><div class="gen" id="g'+i+'">'
- +badgeHtml(r[0])+(()=>{const ix=SI[r[0]]||[-1,-1];const gsub=(ix[0]>=0&&GS[r[4]])?GS[r[4]][ix[0]]:null;const rsub=(ix[1]>=0&&RS[r[4]])?RS[r[4]][ix[1]]:null;return (r[4]&&G[r[4]]?secHtml('gf'+i,'原文（告示・区分番号 '+r[4]+'）',gsub,G[r[4]],r[4],'g'):'原文は未紐付けです。\n\n')+(r[4]&&RY[r[4]]?secHtml('rf'+i,'留意事項通知（区分番号 '+r[4]+'）',rsub,RY[r[4]],r[4],'r'):'')})()
+ +badgeHtml(r[0])+(()=>{const ix=SI[r[0]]||[-1,-1];const gsub=(ix[0]>=0&&GS[r[4]||'_'])?GS[r[4]||'_'][ix[0]]:null;const rsub=(ix[1]>=0&&RS[r[4]])?RS[r[4]][ix[1]]:null;return (gsub||(r[4]&&G[r[4]])?secHtml('gf'+i,'原文（告示'+(r[4]?'・区分番号 '+r[4]:'')+'）',gsub,r[4]?G[r[4]]:null,r[4],'g'):'原文は未紐付けです。\n\n')+(r[4]&&RY[r[4]]?secHtml('rf'+i,'留意事項通知（区分番号 '+r[4]+'）',rsub,RY[r[4]],r[4],'r'):'')})()
  +(()=>{const es=filteredEntries(GJ,r);return es.length?'\n\n<b>疑義解釈（令和8年度・'+es.length+'件）</b>'+es.map(x=>'\n\n【'+esc(x.title)+'】（'+esc(x.src)+'）\n'+esc(x.text)).join(''):''})()
  +(()=>{const es=filteredEntries(SH,r);return es.length?'\n\n<b>審査事例（DX審査支払機構・'+es.length+'件）</b>'+es.map(x=>'\n\n事例'+x.num+'【'+esc(x.cat)+'】'+esc(x.title)+'（'+esc(x.date)+'）\n'+esc(x.atsukai)).join(''):''})()
  +(()=>{const es=filteredEntries(KH,r);return es.length?'\n\n<b>審査事例（国保連・'+es.length+'件）</b>'+es.map(x=>'\n\n事例'+x.num+' '+esc(x.title)+'（'+esc(x.date)+'）\n'+esc(x.atsukai)).join(''):''})()
@@ -78,6 +83,6 @@ function render(){
 }
 q.addEventListener('input',render);
 Promise.all(['data2.json','genbun.json','giji_by.json','shinsa_by.json','kokuho_by.json','yaku.json','tekiyo.json','tekiyo_full1.json','tekiyo_full2.json','tekiyo_full3.json','tekiyo_full4.json','tekiyo_full5.json','youhou1.json','youhou2.json','youhou3.json','youhou4.json','genbun_seg1.json','ryuui1.json','ryuui2.json','ryuui_seg1.json','ryuui_seg2.json','badge1.json','badge2.json','badge3.json','badge4.json','sub_idx.json'].map(f=>fetch(f).then(r=>r.json())))
-.then(a=>{[D,G,GJ,SH,KH,Y,TK]=a;TF=Object.assign({},...a.slice(7,12));YH=Object.assign({},...a.slice(12,16));GS=a[16];RY=Object.assign({},a[17],a[18]);RS=Object.assign({},a[19],a[20]);BD=Object.assign({},...a.slice(21,25));SI=a[25];render()})
+.then(a=>{[D,G,GJ,SH,KH,Y,TK]=a;TF=Object.assign({},...a.slice(7,12));YH=Object.assign({},...a.slice(12,16));GS=a[16];RY=Object.assign({},a[17],a[18]);RS=Object.assign({},a[19],a[20]);BD=Object.assign({},...a.slice(21,25));SI=a[25];buildSearchIndex();render()})
 .catch(e=>{count.textContent='データの読み込みに失敗しました。再読み込みしてください。'});
 </script></body></html>
