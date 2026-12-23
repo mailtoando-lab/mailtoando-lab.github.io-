@@ -18,7 +18,7 @@ footer{color:#888;font-size:12px;padding:16px;text-align:center}
 <div id="count">データ読み込み中…</div><div id="list"></div></main>
 <footer>出典：厚生労働省 診療報酬情報提供サービス（医科診療行為マスター・医薬品マスター）、診療報酬の算定方法（告示）別表第一、令和8年度疑義解釈、DX審査支払機構・国保中央会の審査事例、厚生労働省 薬価基準収載品目リスト（成分名）、KEGG MEDICUS © 金久實（京都大学化学研究所）licensed under CC表示-継承4.0 国際（効能・対象疾患の要約）。医薬品の公式な効能又は効果はPMDA添付文書で確認してください。最終的な算定可否は原文と院内ルールで確認してください。</footer>
 <script>
-let D=[],G={},GJ={},SH={},KH={},Y=[],TK={},TF={};
+let D=[],G={},GJ={},SH={},KH={},Y=[],TK={},TF={},YH={};
 const q=document.getElementById('q'),list=document.getElementById('list'),count=document.getElementById('count');
 function norm(s){return s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).toLowerCase()}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
@@ -26,10 +26,10 @@ function render(){
  const t=q.value.trim(); if(!t){list.innerHTML='';count.textContent='診療行為 '+D.length.toLocaleString()+'件／医薬品 '+Y.length.toLocaleString()+'件。キーワードを入れてください。';return}
  const nt=norm(t);
  const hits=D.filter(r=>r[1].includes(t)||r[0].includes(t)||norm(r[2]).includes(nt)).slice(0,100);
- const yh=Y.filter(r=>{const k=TK[r[0]];return r[1].includes(t)||r[0].includes(t)||norm(r[2]).includes(nt)||r[5].includes(t)||(TF[r[0]]&&TF[r[0]].includes(t))||(k&&(k[0].includes(t)||k[1].includes(t)||k[2].includes(t)))}).slice(0,100);
+ const yh=Y.filter(r=>{const k=TK[r[0]];return r[1].includes(t)||r[0].includes(t)||norm(r[2]).includes(nt)||r[5].includes(t)||(TF[r[0]]&&TF[r[0]].includes(t))||(YH[r[0]]&&YH[r[0]].includes(t))||(k&&(k[0].includes(t)||k[1].includes(t)||k[2].includes(t)))}).slice(0,100);
  count.textContent='診療行為 '+hits.length+'件／医薬品 '+yh.length+'件'+(hits.length>=100||yh.length>=100?'（各先頭100件まで）':'');
  list.innerHTML=yh.map((r,i)=>{const k=TK[r[0]];return '<div class="card"><div class="row" onclick="var g=document.getElementById(\'y'+i+'\');g.style.display=g.style.display==\'block\'?\'none\':\'block\'"><div><div class="name">'+esc(r[1])+'</div><div class="code">医薬品コード '+r[0]+(r[5]?' ／ '+esc(r[5]):'')+'</div></div><div class="pt">'+parseFloat(r[3]).toLocaleString()+'<small> 円/'+esc(r[4])+'</small></div></div><div class="gen" id="y'+i+'">'
- +(TF[r[0]]?'<b>効能又は効果（全文）</b>\n'+esc(TF[r[0]])+'\n\n':'')+(k?'<b>適応（要約）</b>'+(k[0]?'\n成分：'+esc(k[0]):'')+(k[1]?'\n効能：'+esc(k[1]):'')+(k[2]?'\n対象疾患：'+esc(k[2]):'')+(k[3]?'\n\n<a href="https://www.pmda.go.jp/PmdaSearch/iyakuDetail/GeneralList/'+k[3]+'" target="_blank" rel="noopener">PMDA添付文書で公式の効能又は効果を確認</a>':''):'適応データは未収録です。')
+ +(TF[r[0]]?'<b>効能又は効果（全文）</b>\n'+esc(TF[r[0]])+'\n\n':'')+(YH[r[0]]?'<b>用法及び用量</b>\n'+esc(YH[r[0]])+'\n\n':'')+(k?'<b>適応（要約）</b>'+(k[0]?'\n成分：'+esc(k[0]):'')+(k[1]?'\n効能：'+esc(k[1]):'')+(k[2]?'\n対象疾患：'+esc(k[2]):'')+(k[3]?'\n\n<a href="https://www.pmda.go.jp/PmdaSearch/iyakuDetail/GeneralList/'+k[3]+'" target="_blank" rel="noopener">PMDA添付文書で公式の効能又は効果を確認</a>':''):'適応データは未収録です。')
  +'</div></div>'}).join('')
  +hits.map((r,i)=>'<div class="card"><div class="row" onclick="var g=document.getElementById(\'g'+i+'\');g.style.display=g.style.display==\'block\'?\'none\':\'block\'"><div><div class="name">'+esc(r[1])+'</div><div class="code">コード '+r[0]+(r[4]?' ／ 区分番号 '+r[4]:'')+'</div></div><div class="pt">'+parseFloat(r[3]).toLocaleString()+'<small> 点</small></div></div><div class="gen" id="g'+i+'">'
  +(r[4]&&G[r[4]]?'<b>原文（告示・区分番号 '+r[4]+'）</b>\n'+esc(G[r[4]]):'原文は未紐付けです。')
@@ -39,7 +39,7 @@ function render(){
  +'</div></div>').join('');
 }
 q.addEventListener('input',render);
-Promise.all(['data2.json','genbun.json','giji_by.json','shinsa_by.json','kokuho_by.json','yaku.json','tekiyo.json','tekiyo_full1.json','tekiyo_full2.json','tekiyo_full3.json','tekiyo_full4.json','tekiyo_full5.json'].map(f=>fetch(f).then(r=>r.json())))
-.then(a=>{[D,G,GJ,SH,KH,Y,TK]=a;TF=Object.assign({},...a.slice(7));render()})
+Promise.all(['data2.json','genbun.json','giji_by.json','shinsa_by.json','kokuho_by.json','yaku.json','tekiyo.json','tekiyo_full1.json','tekiyo_full2.json','tekiyo_full3.json','tekiyo_full4.json','tekiyo_full5.json','youhou1.json','youhou2.json','youhou3.json','youhou4.json'].map(f=>fetch(f).then(r=>r.json())))
+.then(a=>{[D,G,GJ,SH,KH,Y,TK]=a;TF=Object.assign({},...a.slice(7,12));YH=Object.assign({},...a.slice(12));render()})
 .catch(e=>{count.textContent='データの読み込みに失敗しました。再読み込みしてください。'});
 </script></body></html>
