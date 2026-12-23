@@ -11,14 +11,22 @@ input{width:100%;box-sizing:border-box;font-size:18px;padding:14px;border:2px so
 .pt{font-size:20px;font-weight:700;color:#0b6e6e;white-space:nowrap}.pt small{font-size:12px}
 .gen{display:none;margin-top:12px;border-top:1px solid #eee;padding-top:12px;font-size:14px;line-height:1.7;white-space:pre-wrap}
 .gen b{color:#0b6e6e}
+.badgebox{background:#fff8e6;border:1px solid #e6c96a;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:13px;line-height:1.6}
+.badge{display:inline-block;background:#0b6e6e;color:#fff;border-radius:10px;padding:1px 8px;margin:0 4px 4px 0;font-size:12px;font-weight:600}
+.badgebox .sent{color:#555;font-size:12px}
+.scroll{max-height:420px;overflow:auto;border:1px solid #eee;border-radius:8px;padding:8px 10px}
+.tgl{background:#eef6f6;border:1px solid #0b6e6e;color:#0b6e6e;border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer;margin:6px 0}
 footer{color:#888;font-size:12px;padding:16px;text-align:center}
 </style></head><body>
 <header><h1>医科ナビ（試作）</h1><p>診療行為と医薬品（薬価・適応）を項目名・コード・カナ・成分・疾患名で検索。項目をタップすると詳細が開きます。</p></header>
 <main><input id="q" type="search" placeholder="例：軟膏、初診、ガスター" autofocus>
 <div id="count">データ読み込み中…</div><div id="list"></div></main>
-<footer>出典：厚生労働省 診療報酬情報提供サービス（医科診療行為マスター・医薬品マスター）、診療報酬の算定方法（告示）別表第一、令和8年度疑義解釈、DX審査支払機構・国保中央会の審査事例、厚生労働省 薬価基準収載品目リスト（成分名）、KEGG MEDICUS © 金久實（京都大学化学研究所）licensed under CC表示-継承4.0 国際（効能・対象疾患の要約）。医薬品の公式な効能又は効果はPMDA添付文書で確認してください。最終的な算定可否は原文と院内ルールで確認してください。</footer>
+<footer>出典：厚生労働省 診療報酬情報提供サービス（医科診療行為マスター・医薬品マスター）、診療報酬の算定方法（告示）別表第一、令和8年度疑義解釈、DX審査支払機構・国保中央会の審査事例、厚生労働省 薬価基準収載品目リスト（成分名）、KEGG MEDICUS © 金久實（京都大学化学研究所）licensed under CC表示-継承4.0 国際（効能・対象疾患の要約）。医薬品の公式な効能又は効果はPMDA添付文書で確認してください。留意事項通知は令和8年3月5日保医発0305第6号（1202訂正後、厚生労働省）。バッジは原文・留意事項からの機械抽出のため、該当文と原文で確認してください。最終的な算定可否は原文と院内ルールで確認してください。</footer>
 <script>
-let D=[],G={},GJ={},SH={},KH={},Y=[],TK={},TF={},YH={};
+let D=[],G={},GJ={},SH={},KH={},Y=[],TK={},TF={},YH={},GS={},RY={},RS={},BD={},SI={};
+const BL={shisetsu:'施設基準の届出が必要',karte:'カルテ記載要件あり',heisan:'併算定不可の規定あり',youshiki:'様式の指定あり'};
+function badgeHtml(code){const b=BD[code];if(!b)return'';let h='<div class="badgebox">';for(const k in BL){if(b[k])h+='<span class="badge">'+BL[k]+'</span>'}for(const k in BL){if(b[k])h+=b[k].map(x=>'<div class="sent">・'+esc(x)+'</div>').join('')}return h+'</div>'}
+function secHtml(id,title,sub,full,kubun,kind){if(!sub&&!full)return'';let h='<b>'+title+'</b>';if(sub&&full&&sub!==full){h+='（該当小項目）<div class="scroll">'+esc(sub)+'</div><button class="tgl" onclick="var e=document.getElementById(\''+id+'\');if(!e.textContent)e.textContent=('+(kind=='g'?'G':'RY')+')[\''+kubun+'\'];e.style.display=e.style.display==\'block\'?\'none\':\'block\'">区分全体を表示／隠す</button><div class="scroll" id="'+id+'" style="display:none"></div>'}else{const t=sub||full;h+='<div class="'+(t.length>1500?'scroll':'')+'">'+esc(t)+'</div>'}return h+'\n\n'}
 const q=document.getElementById('q'),list=document.getElementById('list'),count=document.getElementById('count');
 function norm(s){return s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).toLowerCase()}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
@@ -32,14 +40,14 @@ function render(){
  +(TF[r[0]]?'<b>効能又は効果（全文）</b>\n'+esc(TF[r[0]])+'\n\n':'')+(YH[r[0]]?'<b>用法及び用量</b>\n'+esc(YH[r[0]])+'\n\n':'')+(k?'<b>適応（要約）</b>'+(k[0]?'\n成分：'+esc(k[0]):'')+(k[1]?'\n効能：'+esc(k[1]):'')+(k[2]?'\n対象疾患：'+esc(k[2]):'')+(k[3]?'\n\n<a href="https://www.pmda.go.jp/PmdaSearch/iyakuDetail/GeneralList/'+k[3]+'" target="_blank" rel="noopener">PMDA添付文書で公式の効能又は効果を確認</a>':''):'適応データは未収録です。')
  +'</div></div>'}).join('')
  +hits.map((r,i)=>'<div class="card"><div class="row" onclick="var g=document.getElementById(\'g'+i+'\');g.style.display=g.style.display==\'block\'?\'none\':\'block\'"><div><div class="name">'+esc(r[1])+'</div><div class="code">コード '+r[0]+(r[4]?' ／ 区分番号 '+r[4]:'')+'</div></div><div class="pt">'+parseFloat(r[3]).toLocaleString()+'<small> 点</small></div></div><div class="gen" id="g'+i+'">'
- +(r[4]&&G[r[4]]?'<b>原文（告示・区分番号 '+r[4]+'）</b>\n'+esc(G[r[4]]):'原文は未紐付けです。')
+ +badgeHtml(r[0])+(()=>{const ix=SI[r[0]]||[-1,-1];const gsub=(ix[0]>=0&&GS[r[4]])?GS[r[4]][ix[0]]:null;const rsub=(ix[1]>=0&&RS[r[4]])?RS[r[4]][ix[1]]:null;return (r[4]&&G[r[4]]?secHtml('gf'+i,'原文（告示・区分番号 '+r[4]+'）',gsub,G[r[4]],r[4],'g'):'原文は未紐付けです。\n\n')+(r[4]&&RY[r[4]]?secHtml('rf'+i,'留意事項通知（区分番号 '+r[4]+'）',rsub,RY[r[4]],r[4],'r'):'')})()
  +((r[4]&&GJ[r[4]])?'\n\n<b>疑義解釈（令和8年度・'+GJ[r[4]].length+'件）</b>'+GJ[r[4]].map(x=>'\n\n【'+esc(x.title)+'】（'+esc(x.src)+'）\n'+esc(x.text)).join(''):'')
  +((r[4]&&SH[r[4]])?'\n\n<b>審査事例（DX審査支払機構・'+SH[r[4]].length+'件）</b>'+SH[r[4]].map(x=>'\n\n事例'+x.num+'【'+esc(x.cat)+'】'+esc(x.title)+'（'+esc(x.date)+'）\n'+esc(x.atsukai)).join(''):'')
  +((r[4]&&KH[r[4]])?'\n\n<b>審査事例（国保連・'+KH[r[4]].length+'件）</b>'+KH[r[4]].map(x=>'\n\n事例'+x.num+' '+esc(x.title)+'（'+esc(x.date)+'）\n'+esc(x.atsukai)).join(''):'')
  +'</div></div>').join('');
 }
 q.addEventListener('input',render);
-Promise.all(['data2.json','genbun.json','giji_by.json','shinsa_by.json','kokuho_by.json','yaku.json','tekiyo.json','tekiyo_full1.json','tekiyo_full2.json','tekiyo_full3.json','tekiyo_full4.json','tekiyo_full5.json','youhou1.json','youhou2.json','youhou3.json','youhou4.json'].map(f=>fetch(f).then(r=>r.json())))
-.then(a=>{[D,G,GJ,SH,KH,Y,TK]=a;TF=Object.assign({},...a.slice(7,12));YH=Object.assign({},...a.slice(12));render()})
+Promise.all(['data2.json','genbun.json','giji_by.json','shinsa_by.json','kokuho_by.json','yaku.json','tekiyo.json','tekiyo_full1.json','tekiyo_full2.json','tekiyo_full3.json','tekiyo_full4.json','tekiyo_full5.json','youhou1.json','youhou2.json','youhou3.json','youhou4.json','genbun_seg1.json','ryuui1.json','ryuui2.json','ryuui_seg1.json','badge1.json','badge2.json','badge3.json','badge4.json','sub_idx.json'].map(f=>fetch(f).then(r=>r.json())))
+.then(a=>{[D,G,GJ,SH,KH,Y,TK]=a;TF=Object.assign({},...a.slice(7,12));YH=Object.assign({},...a.slice(12,16));GS=a[16];RY=Object.assign({},a[17],a[18]);RS=a[19];BD=Object.assign({},...a.slice(20,24));SI=a[24];render()})
 .catch(e=>{count.textContent='データの読み込みに失敗しました。再読み込みしてください。'});
 </script></body></html>
