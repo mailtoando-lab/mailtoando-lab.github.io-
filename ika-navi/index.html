@@ -27,6 +27,36 @@ let D=[],G={},GJ={},SH={},KH={},Y=[],TK={},TF={},YH={},GS={},RY={},RS={},BD={},S
 const BL={shisetsu:'施設基準の届出が必要',karte:'カルテ記載要件あり',heisan:'併算定不可の規定あり',youshiki:'様式の指定あり'};
 function badgeHtml(code){const b=BD[code];if(!b)return'';let h='<div class="badgebox">';for(const k in BL){if(b[k])h+='<span class="badge">'+BL[k]+'</span>'}for(const k in BL){if(b[k])h+=b[k].map(x=>'<div class="sent">・'+esc(x)+'</div>').join('')}return h+'</div>'}
 function secHtml(id,title,sub,full,kubun,kind){if(!sub&&!full)return'';let h='<b>'+title+'</b>';if(sub&&full&&sub!==full){h+='（該当小項目）<div class="scroll">'+esc(sub)+'</div><button class="tgl" onclick="var e=document.getElementById(\''+id+'\');if(!e.textContent)e.textContent=('+(kind=='g'?'G':'RY')+')[\''+kubun+'\'];e.style.display=e.style.display==\'block\'?\'none\':\'block\'">区分全体を表示／隠す</button><div class="scroll" id="'+id+'" style="display:none"></div>'}else{const t=sub||full;h+='<div class="'+(t.length>1500?'scroll':'')+'">'+esc(t)+'</div>'}return h+'\n\n'}
+
+function norm2(s){return String(s||'').normalize('NFKC').replace(/[\s　・･\-―－—]/g,'')}
+function itemAliases(name){const n=String(name).normalize('NFKC');const out=[];const core=n.split('(')[0].trim();
+ if(norm2(core).length>=3)out.push(core);
+ const core2=core.replace(/\d+$/,'');if(core2!==core&&norm2(core2).length>=4)out.push(core2);
+ for(const m of n.matchAll(/\(([^)]*)\)/g)){const p=m[1].trim();
+  if(norm2(p).length>=4&&/(料|加算|処置|検査|手術|指導|管理|療法|注射|撮影|診断|算定)$/.test(p)&&!/(場合|未満|以上|以内|につき)/.test(p))out.push(p)}
+ return out}
+function segPats(r){const pats=[];const ix=SI[r[0]];
+ if(ix&&ix[0]>=0&&GS[r[4]]&&GS[r[4]][ix[0]]){const head=GS[r[4]][ix[0]].split('\n')[0];
+  let m=head.match(/^\s*(\d+)\s/);if(m)pats.push(['sub',r[4],m[1]]);
+  m=head.match(/^\s*([A-Z]\d{3}(?:[―\-]\d+)+)/);if(m)pats.push(['branch',m[1].normalize('NFKC').replace(/―/g,'-')])}
+ return pats}
+function entryMatch(x,r){
+ if(!x._n)x._n=norm2((x.title||'')+' '+(x.text||x.atsukai||'')+' '+(x.cat||''));
+ const aliases=itemAliases(r[1]);
+ for(const a of aliases){if(x._n.includes(norm2(a)))return true}
+ const t=norm2(String(x.title||'').normalize('NFKC').replace(/(の算定について|について)$/,''));
+ if(t.length>=4){for(const a of aliases){if(norm2(a).includes(t))return true}}
+ const raw=String((x.title||'')+' '+(x.text||x.atsukai||'')).normalize('NFKC');
+ for(const p of segPats(r)){
+  if(p[0]=='branch'){if(raw.replace(/[―－]/g,'-').includes(p[1]))return true}
+  else if(new RegExp('「?'+p[1]+'」?\\s*(?:の)?\\s*「'+p[2]+'」').test(raw))return true}
+ return false}
+function gatherEntries(map,sec){const out=[],seen={};
+ for(const k in map){if(k===sec||k.startsWith(sec+'-')){
+  for(const x of map[k]){const key=(x.src||x.num||'')+'|'+x.title+'|'+(x.text||x.atsukai||'').slice(0,80);
+   if(!seen[key]){seen[key]=1;out.push(x)}}}}
+ return out}
+function filteredEntries(map,r){return r[4]?gatherEntries(map,r[4]).filter(x=>entryMatch(x,r)):[]}
 const q=document.getElementById('q'),list=document.getElementById('list'),count=document.getElementById('count');
 function norm(s){return s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).toLowerCase()}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
@@ -41,9 +71,9 @@ function render(){
  +'</div></div>'}).join('')
  +hits.map((r,i)=>'<div class="card"><div class="row" onclick="var g=document.getElementById(\'g'+i+'\');g.style.display=g.style.display==\'block\'?\'none\':\'block\'"><div><div class="name">'+esc(r[1])+'</div><div class="code">コード '+r[0]+(r[4]?' ／ 区分番号 '+r[4]:'')+'</div></div><div class="pt">'+parseFloat(r[3]).toLocaleString()+'<small> 点</small></div></div><div class="gen" id="g'+i+'">'
  +badgeHtml(r[0])+(()=>{const ix=SI[r[0]]||[-1,-1];const gsub=(ix[0]>=0&&GS[r[4]])?GS[r[4]][ix[0]]:null;const rsub=(ix[1]>=0&&RS[r[4]])?RS[r[4]][ix[1]]:null;return (r[4]&&G[r[4]]?secHtml('gf'+i,'原文（告示・区分番号 '+r[4]+'）',gsub,G[r[4]],r[4],'g'):'原文は未紐付けです。\n\n')+(r[4]&&RY[r[4]]?secHtml('rf'+i,'留意事項通知（区分番号 '+r[4]+'）',rsub,RY[r[4]],r[4],'r'):'')})()
- +((r[4]&&GJ[r[4]])?'\n\n<b>疑義解釈（令和8年度・'+GJ[r[4]].length+'件）</b>'+GJ[r[4]].map(x=>'\n\n【'+esc(x.title)+'】（'+esc(x.src)+'）\n'+esc(x.text)).join(''):'')
- +((r[4]&&SH[r[4]])?'\n\n<b>審査事例（DX審査支払機構・'+SH[r[4]].length+'件）</b>'+SH[r[4]].map(x=>'\n\n事例'+x.num+'【'+esc(x.cat)+'】'+esc(x.title)+'（'+esc(x.date)+'）\n'+esc(x.atsukai)).join(''):'')
- +((r[4]&&KH[r[4]])?'\n\n<b>審査事例（国保連・'+KH[r[4]].length+'件）</b>'+KH[r[4]].map(x=>'\n\n事例'+x.num+' '+esc(x.title)+'（'+esc(x.date)+'）\n'+esc(x.atsukai)).join(''):'')
+ +(()=>{const es=filteredEntries(GJ,r);return es.length?'\n\n<b>疑義解釈（令和8年度・'+es.length+'件）</b>'+es.map(x=>'\n\n【'+esc(x.title)+'】（'+esc(x.src)+'）\n'+esc(x.text)).join(''):''})()
+ +(()=>{const es=filteredEntries(SH,r);return es.length?'\n\n<b>審査事例（DX審査支払機構・'+es.length+'件）</b>'+es.map(x=>'\n\n事例'+x.num+'【'+esc(x.cat)+'】'+esc(x.title)+'（'+esc(x.date)+'）\n'+esc(x.atsukai)).join(''):''})()
+ +(()=>{const es=filteredEntries(KH,r);return es.length?'\n\n<b>審査事例（国保連・'+es.length+'件）</b>'+es.map(x=>'\n\n事例'+x.num+' '+esc(x.title)+'（'+esc(x.date)+'）\n'+esc(x.atsukai)).join(''):''})()
  +'</div></div>').join('');
 }
 q.addEventListener('input',render);
