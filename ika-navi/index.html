@@ -32,7 +32,7 @@ function norm2(s){return String(s||'').normalize('NFKC').replace(/[\s　・･\-
 function itemAliases(name){const n=String(name).normalize('NFKC');const out=[];const core=n.split('(')[0].trim();
  if(norm2(core).length>=3)out.push(core);
  const core2=core.replace(/\d+$/,'');if(core2!==core&&norm2(core2).length>=4)out.push(core2);
- for(const m of n.matchAll(/\(([^)]*)\)/g)){const p=m[1].trim();
+ if(!/加算$/.test(core))for(const m of n.matchAll(/\(([^)]*)\)/g)){const p=m[1].trim();
   if(norm2(p).length>=4&&/(料|加算|処置|検査|手術|指導|管理|療法|注射|撮影|診断|算定)$/.test(p)&&!/(場合|未満|以上|以内|につき)/.test(p))out.push(p)}
  return out}
 function segPats(r){const pats=[];const ix=SI[r[0]];
