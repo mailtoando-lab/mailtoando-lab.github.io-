@@ -1,0 +1,1515 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>三国志ゲーム（試作）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  button, select, summary, input { min-height: 2.25rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+  :root{
+    --bg:#e8ece7; --bg2:#dde4dc; --panel:#f7f8f4; --panel2:#eef1ea;
+    --ink:#1d2622; --sub:#5b6a62; --line:#c9d2c7;
+    --gold:#a87b1f; --gold-bright:#c99a2e; --vermillion:#b33a2b; --teal:#17756b;
+    --cao:#2f5fb3; --liu:#2e7d4f; --sun:#b33a2b; --neutral:#7a7f7c;
+    --map-bg:#22332e; --map-bg2:#182620; --map-ink:#e9e2cf; --road:#9a8a5f;
+    --shadow:0 10px 28px rgba(20,35,28,.16);
+    --btn:#24352e; --btn-ink:#f2ecd9;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101714; --bg2:#0b100e; --panel:#1a231f; --panel2:#212d27;
+      --ink:#ece7d8; --sub:#a7b3a9; --line:#34423a;
+      --gold:#d3a94e; --gold-bright:#e5c26a; --vermillion:#e0654f; --teal:#45b8a8;
+      --cao:#5b8de0; --liu:#4cb57c; --sun:#e0654f; --neutral:#9aa39d;
+      --map-bg:#1d2c26; --map-bg2:#121d18;
+      --shadow:0 10px 28px rgba(0,0,0,.45);
+      --btn:#e8dfc6; --btn-ink:#22302a;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Zen Kaku Gothic New",-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+    background:
+      radial-gradient(900px 500px at 85% -10%, color-mix(in srgb, var(--gold) 14%, transparent), transparent 60%),
+      linear-gradient(180deg,var(--bg),var(--bg2));
+    min-height:100vh;
+  }
+  .wrap{max-width:1120px;margin:0 auto;padding:14px 14px 34px}
+  h1,h2,.serif{font-family:"Shippori Mincho B1","Hiragino Mincho ProN",serif}
+  button{font:inherit;cursor:pointer}
+  button:disabled{cursor:not-allowed;opacity:.42}
+
+  /* ---------- start screen ---------- */
+  .hero{text-align:center;padding:26px 6px 8px}
+  .hero .kicker{letter-spacing:.55em;text-indent:.55em;font-size:.78rem;font-weight:700;color:var(--gold)}
+  .hero h1{margin:.15em 0 .1em;font-size:clamp(2.4rem,9vw,4.2rem);font-weight:800;letter-spacing:.08em;line-height:1.15}
+  .hero h1 .accent{color:var(--vermillion)}
+  .hero p{margin:.4em auto 0;max-width:34em;color:var(--sub);line-height:1.75;font-size:.95rem}
+  .goal-line{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0 4px}
+  .goal-line span{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 14px;font-size:.82rem;font-weight:700}
+  .diff-row{display:flex;gap:8px;justify-content:center;align-items:center;margin:18px 0 6px;flex-wrap:wrap}
+  .diff-row .lbl{font-weight:900;font-size:.85rem;color:var(--sub)}
+  .diff-btn{border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 20px;font-weight:900}
+  .diff-btn[aria-pressed="true"]{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+  .lord-grid{display:grid;gap:14px;margin-top:16px}
+  @media(min-width:820px){.lord-grid{grid-template-columns:repeat(3,1fr)}}
+  .lord-card{
+    text-align:left;border:1.5px solid var(--line);border-radius:18px;background:var(--panel);
+    padding:18px;color:var(--ink);box-shadow:var(--shadow);position:relative;overflow:hidden;width:100%;
+  }
+  .lord-card::before{content:"";position:absolute;inset:0 0 auto 0;height:6px;background:var(--fc)}
+  .lord-card:hover{border-color:var(--fc)}
+  .lord-card .flag{
+    display:inline-grid;place-items:center;width:52px;height:52px;border-radius:12px;
+    background:var(--fc);color:#fff;font-family:"Shippori Mincho B1",serif;font-size:1.7rem;font-weight:800;
+  }
+  .lord-card h2{margin:10px 0 2px;font-size:1.65rem;letter-spacing:.06em}
+  .lord-card .realm{color:var(--fc);font-weight:900;font-size:.85rem;letter-spacing:.18em}
+  .lord-card .trait{margin:10px 0;line-height:1.7;font-size:.9rem;color:var(--sub)}
+  .lord-card .trait b{color:var(--ink)}
+  .lord-card .meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:.83rem;margin:10px 0}
+  .lord-card .meta dt{color:var(--sub);font-weight:700}
+  .lord-card .meta dd{margin:0;font-weight:900;text-align:right;font-variant-numeric:tabular-nums}
+  .gen-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .gen-chips span{font-size:.78rem;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--panel2)}
+  .lord-card .start-cta{margin-top:16px;display:block;text-align:center;background:var(--fc);color:#fff;font-weight:900;border-radius:12px;padding:13px;font-size:1rem;letter-spacing:.14em}
+  details.howto{margin:22px auto 0;max-width:760px;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:6px 18px}
+  details.howto summary{font-weight:900;padding:10px 0;cursor:pointer}
+  details.howto ul{margin:0 0 14px;padding-left:1.3em;line-height:1.85;font-size:.9rem;color:var(--sub)}
+  details.howto b{color:var(--ink)}
+
+  /* ---------- game ---------- */
+  #game{display:none}
+  .statusbar{
+    display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 16px;box-shadow:var(--shadow);
+  }
+  .statusbar .when{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:1.12rem;letter-spacing:.05em}
+  .statusbar .when small{color:var(--sub);font-family:inherit;font-size:.78rem;margin-left:8px;letter-spacing:0}
+  .stats{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem}
+  .stats b{font-variant-numeric:tabular-nums;font-size:1.05rem}
+  .stats .s-lbl{color:var(--sub);font-weight:700;font-size:.78rem;margin-right:4px}
+  .pips{display:inline-flex;gap:4px;vertical-align:middle;margin-left:4px}
+  .pips i{width:11px;height:11px;border-radius:50%;background:var(--gold-bright);display:inline-block}
+  .pips i.off{background:var(--line)}
+  .icon-btn{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;padding:6px 12px;font-weight:700;font-size:.82rem}
+
+  .layout{display:grid;gap:14px;margin-top:14px}
+  @media(min-width:920px){.layout{grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);align-items:start}}
+  .map-panel{
+    scroll-margin-top:10px;
+    position:relative;border-radius:18px;overflow:hidden;box-shadow:var(--shadow);
+    background:radial-gradient(120% 130% at 50% 0%,var(--map-bg),var(--map-bg2));
+    border:1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  }
+  .map-panel svg{display:block;width:100%;height:auto}
+  .map-stage{position:relative}
+  .city-btn{
+    position:absolute;transform:translate(-50%,-50%);z-index:3;
+    width:clamp(54px,14vw,74px);height:clamp(54px,14vw,74px);border-radius:50%;
+    border:2.5px solid rgba(255,255,255,.75);color:#fff;padding:2px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.15;
+    box-shadow:0 4px 14px rgba(0,0,0,.45), inset 0 -8px 14px rgba(0,0,0,.28);
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .city-btn .cname{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:clamp(.88rem,3.1vw,1.12rem);letter-spacing:.08em;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  .city-btn .ctroops{font-size:clamp(.62rem,2.4vw,.74rem);font-weight:700;font-variant-numeric:tabular-nums;opacity:.95}
+  .city-btn .cap{position:absolute;top:-7px;right:-3px;background:var(--gold-bright);color:#3a2c05;font-size:.62rem;font-weight:900;border-radius:999px;padding:1px 7px;border:1.5px solid #fff3d6}
+  .city-btn .done{position:absolute;top:-7px;left:-3px;background:#e9e2cf;color:#3d443f;font-size:.62rem;font-weight:900;border-radius:999px;padding:1px 7px;border:1.5px solid rgba(255,255,255,.85);z-index:2}
+  .city-btn.acted,.city-btn.commands-done{filter:saturate(.38) brightness(.7);border-color:rgba(255,255,255,.45);border-style:dashed}
+  .city-btn.acted .cname,.city-btn.commands-done .cname{opacity:.88}
+  .city-btn.selected{box-shadow:0 0 0 3px var(--gold-bright),0 0 0 6px rgba(229,194,106,.35),0 6px 16px rgba(0,0,0,.5);transform:translate(-50%,-50%) scale(1.1)}
+  .city-btn.targetable{animation:pulse 1s ease-in-out infinite;border-color:#ffd970}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,217,112,.0),0 4px 14px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 9px rgba(255,217,112,.45),0 4px 14px rgba(0,0,0,.45)}}
+  @media (prefers-reduced-motion: reduce){.city-btn.targetable{animation:none;outline:3px dashed #ffd970}}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;padding:9px 16px;color:var(--map-ink);font-size:.8rem;font-weight:700;border-top:1px solid rgba(233,226,207,.16)}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:1.5px solid rgba(255,255,255,.7)}
+  .legend i.road-swatch{width:24px;height:5px;border-radius:3px;background:#ffd970;border:none;vertical-align:middle}
+  /* roads: the lines are the connections between neighbouring cities */
+  .road-group{transition:opacity .2s ease}
+  .road-casing{stroke:rgba(8,14,11,.55);stroke-width:7.5;stroke-linecap:round}
+  .road-core{stroke:#d8c795;stroke-width:3.8;stroke-linecap:round;opacity:.92}
+  .road-group.dim{opacity:.55}
+  .road-group.linked .road-casing{stroke:rgba(255,217,112,.38);stroke-width:12}
+  .road-group.linked .road-core{stroke:#ffd970;stroke-width:5;opacity:1}
+  .road-group.attack-road .road-casing{stroke:rgba(255,110,80,.42);stroke-width:12}
+  .road-group.attack-road .road-core{stroke:#ff8a66;stroke-width:5;stroke-dasharray:10 7;animation:roadFlow .7s linear infinite}
+  .road-group.move-road .road-casing{stroke:rgba(80,200,185,.42);stroke-width:12}
+  .road-group.move-road .road-core{stroke:#5fd0c5;stroke-width:5;stroke-dasharray:10 7;animation:roadFlow .7s linear infinite}
+  @keyframes roadFlow{to{stroke-dashoffset:-17}}
+  .city-btn.neighbor{box-shadow:0 0 0 3px #ffd970,0 0 0 6px rgba(255,217,112,.28),0 4px 14px rgba(0,0,0,.45)}
+  .city-btn.source{box-shadow:0 0 0 3px #fff,0 0 0 7px rgba(255,217,112,.55),0 6px 16px rgba(0,0,0,.5);transform:translate(-50%,-50%) scale(1.08)}
+  .city-btn.dimmed{opacity:.45;filter:saturate(.5)}
+  .city-btn.move-targetable{animation:pulseMove 1s ease-in-out infinite;border-color:#8ff0e2}
+  @keyframes pulseMove{0%,100%{box-shadow:0 0 0 0 rgba(95,208,197,0),0 4px 14px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 9px rgba(95,208,197,.5),0 4px 14px rgba(0,0,0,.45)}}
+  @media (prefers-reduced-motion: reduce){
+    .road-group.attack-road .road-core,.road-group.move-road .road-core{animation:none}
+    .city-btn.move-targetable{animation:none;outline:3px dashed #8ff0e2}
+  }
+  .neighbors{margin-top:12px}
+  .neighbors .n-lbl{font-weight:900;font-size:.84rem}
+  .n-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+  .n-chip{display:inline-flex;gap:6px;align-items:center;border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:7px 12px;font-weight:900;font-size:.84rem}
+  .n-chip i{width:11px;height:11px;border-radius:50%;border:1.5px solid rgba(127,127,127,.5);flex:none}
+  .n-chip span{color:var(--sub);font-size:.74rem;font-weight:700}
+  .n-chip:not(:disabled):hover{border-color:var(--gold)}
+  .act-btn.move{background:var(--teal);border-color:var(--teal);color:#fff}
+  .act-btn.move .d{color:rgba(255,255,255,.88)}
+  .act-btn.wide{grid-column:1/-1;text-align:center}
+  #movePanel{display:none}
+  #movePanel.show{display:block}
+  .vs-line .vs.move{color:var(--teal)}
+  #moveRange{accent-color:var(--teal)}
+  .btn-move-go{border:none;background:var(--teal);color:#fff;border-radius:12px;padding:14px;font-weight:900;font-size:1.05rem;letter-spacing:.18em;text-indent:.18em}
+
+  .side{display:grid;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
+  .card h3{margin:0 0 10px;font-size:1.02rem;letter-spacing:.08em}
+  .banner{
+    display:none;border-radius:12px;padding:11px 14px;font-weight:900;line-height:1.55;
+    background:color-mix(in srgb, var(--vermillion) 14%, var(--panel));
+    border:1.5px solid var(--vermillion);color:var(--ink);
+  }
+  .banner.show{display:block}
+  .city-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .city-head .nm{font-family:"Shippori Mincho B1",serif;font-size:1.7rem;font-weight:800;letter-spacing:.08em}
+  .owner-tag{font-weight:900;font-size:.8rem;color:#fff;border-radius:999px;padding:3px 12px}
+  .city-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 4px;text-align:center}
+  .city-nums div{background:var(--panel2);border-radius:10px;padding:8px 2px}
+  .city-nums .v{font-weight:900;font-size:1.02rem;font-variant-numeric:tabular-nums}
+  .city-nums .k{font-size:.7rem;color:var(--sub);font-weight:700}
+  .bar{height:7px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:5px}
+  .bar i{display:block;height:100%;background:var(--gold-bright);border-radius:99px;transition:width .4s ease}
+  .hint{color:var(--sub);font-size:.86rem;line-height:1.7;margin:10px 0 0}
+
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .act-btn{
+    border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:14px;
+    padding:12px 10px;text-align:left;line-height:1.35;
+  }
+  .act-btn .t{font-weight:900;font-size:1.06rem;letter-spacing:.1em;display:block}
+  .act-btn .d{font-size:.76rem;color:var(--sub);font-weight:700;display:block;margin-top:2px}
+  .act-btn:not(:disabled):hover{border-color:var(--gold)}
+  .act-btn.attack{background:var(--vermillion);border-color:var(--vermillion);color:#fff}
+  .act-btn.attack .d{color:rgba(255,255,255,.85)}
+  .endturn{
+    width:100%;margin-top:12px;border:none;border-radius:14px;padding:16px;
+    background:var(--btn);color:var(--btn-ink);font-weight:900;font-size:1.08rem;letter-spacing:.22em;text-indent:.22em;
+  }
+  .endturn small{display:block;letter-spacing:.05em;text-indent:0;font-size:.74rem;font-weight:700;opacity:.75;margin-top:3px}
+  .endturn.ready{background:var(--gold-bright);color:#3a2c05;box-shadow:0 0 0 3px color-mix(in srgb, var(--gold-bright) 45%, transparent),var(--shadow)}
+
+  .gen-list{display:grid;gap:8px}
+  .gen-row{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--panel2)}
+  .gen-row .face{width:38px;height:38px;flex:none;border-radius:10px;display:grid;place-items:center;color:#fff;font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:1.1rem}
+  .gen-row .who{flex:1;min-width:0}
+  .gen-row .who b{letter-spacing:.06em}
+  .gen-row .who span{display:block;font-size:.74rem;color:var(--sub);font-weight:700}
+  .gen-row .pow{font-weight:900;font-variant-numeric:tabular-nums;font-size:.86rem;text-align:right}
+  .gen-row.used{opacity:.45}
+  .gen-row .used-tag{font-size:.7rem;font-weight:900;color:var(--vermillion)}
+
+  .log{list-style:none;margin:0;padding:0;display:grid;gap:0;max-height:300px;overflow:auto}
+  .log li{padding:8px 2px;border-bottom:1px dashed var(--line);font-size:.87rem;line-height:1.6;display:flex;gap:9px}
+  .log li:last-child{border-bottom:none}
+  .log .dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:6px;border:1.5px solid rgba(127,127,127,.4)}
+  .log .turn-tag{color:var(--sub);font-weight:700;font-size:.74rem;white-space:nowrap;margin-top:2px}
+
+  /* attack confirm */
+  #attackPanel{display:none}
+  #attackPanel.show{display:block}
+  .vs-line{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:center;margin:6px 0 12px}
+  .vs-line .side-box{flex:1;background:var(--panel2);border-radius:12px;padding:10px 4px}
+  .vs-line .side-box .nm{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:1.25rem}
+  .vs-line .side-box .n{font-size:.78rem;color:var(--sub);font-weight:700;font-variant-numeric:tabular-nums}
+  .vs-line .vs{font-family:"Shippori Mincho B1",serif;font-weight:800;color:var(--vermillion);font-size:1.1rem}
+  .field-lbl{font-weight:900;font-size:.84rem;margin:14px 0 7px}
+  .gen-pick{display:flex;flex-wrap:wrap;gap:7px}
+  .gen-pick button{border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:900;font-size:.86rem}
+  .gen-pick button[aria-pressed="true"]{background:var(--vermillion);border-color:var(--vermillion);color:#fff}
+  input[type=range]{width:100%;accent-color:var(--vermillion);height:36px}
+  .troop-out{font-weight:900;font-variant-numeric:tabular-nums}
+  .forecast{margin-top:12px;border-radius:12px;padding:11px 14px;font-weight:900;text-align:center;background:var(--panel2);border:1px solid var(--line)}
+  .forecast small{display:block;font-weight:700;color:var(--sub);margin-top:2px;font-size:.76rem}
+  .row-btns{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:14px}
+  .btn-ghost{border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:12px;padding:14px;font-weight:900}
+  .btn-war{border:none;background:var(--vermillion);color:#fff;border-radius:12px;padding:14px;font-weight:900;font-size:1.08rem;letter-spacing:.3em;text-indent:.3em}
+
+  /* overlays */
+  .overlay{
+    position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:18px;
+    background:rgba(8,12,10,.66);backdrop-filter:blur(3px);
+    padding-bottom:max(18px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  .overlay.show{display:grid}
+  .sheet{background:var(--panel);color:var(--ink);border-radius:20px;max-width:520px;width:100%;padding:26px 24px;box-shadow:var(--shadow);max-height:88vh;overflow:auto}
+  .sheet h2{margin:0 0 6px;font-size:1.7rem;letter-spacing:.08em;text-align:center}
+  .sheet .sub{text-align:center;color:var(--sub);line-height:1.75;font-size:.92rem;margin:0 0 14px}
+  .battle-bars{display:grid;gap:12px;margin:16px 0}
+  .bb .bb-head{display:flex;justify-content:space-between;font-weight:900;font-size:.88rem;margin-bottom:4px}
+  .bb .track{height:16px;border-radius:99px;background:var(--line);overflow:hidden}
+  .bb .fill{height:100%;border-radius:99px;transition:width 1s cubic-bezier(.2,.8,.3,1)}
+  .result-big{text-align:center;font-family:"Shippori Mincho B1",serif;font-size:2rem;font-weight:800;letter-spacing:.14em;margin:10px 0 4px}
+  .result-big.win{color:var(--vermillion)}
+  .sheet .detail{line-height:1.85;font-size:.93rem;background:var(--panel2);border-radius:12px;padding:13px 16px;white-space:pre-line}
+  .sheet .ok-btn{width:100%;margin-top:18px;border:none;border-radius:13px;padding:15px;background:var(--btn);color:var(--btn-ink);font-weight:900;font-size:1.02rem;letter-spacing:.18em;text-indent:.18em}
+  .score-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0;text-align:center}
+  .score-grid div{background:var(--panel2);border-radius:12px;padding:12px 4px}
+  .score-grid .v{font-weight:900;font-size:1.25rem;font-variant-numeric:tabular-nums}
+  .score-grid .k{font-size:.72rem;color:var(--sub);font-weight:700}
+  .rank{text-align:center;font-family:"Shippori Mincho B1",serif;font-size:3rem;font-weight:800;color:var(--gold);line-height:1.1}
+
+  .toast{
+    position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);z-index:60;background:var(--btn);color:var(--btn-ink);
+    font-weight:900;font-size:.9rem;border-radius:999px;padding:11px 22px;opacity:0;pointer-events:none;
+    transition:opacity .25s ease,transform .25s ease;max-width:92vw;text-align:center;box-shadow:var(--shadow);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .foot-note{text-align:center;color:var(--sub);font-size:.78rem;margin-top:20px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ START ============ -->
+  <section id="startScreen">
+    <div class="hero">
+      <div class="kicker">三 国 志</div>
+      <h1>天下統一<span class="accent">への道</span></h1>
+      <p>208年、赤壁の前夜。中国15都市をめぐる小さな天下取り。君主をひとり選び、徴兵・訓練・開発・兵の移動・攻城をくり返して領地を広げよう。最長50ターン、統一すればその時点で決着します。</p>
+      <div class="goal-line">
+        <span>勝利：全15都市の統一</span>
+        <span>または三君主の本拠をすべて占領</span>
+        <span>50ターン終了時は最多都市の勝ち</span>
+      </div>
+    </div>
+
+    <div class="diff-row" role="group" aria-label="難易度">
+      <span class="lbl">難易度</span>
+      <button class="diff-btn" data-diff="easy" aria-pressed="false">やさしい</button>
+      <button class="diff-btn" data-diff="normal" aria-pressed="true">ふつう</button>
+      <button class="diff-btn" data-diff="hard" aria-pressed="false">つよい</button>
+    </div>
+
+    <div class="lord-grid" id="lordGrid"></div>
+
+    <details class="howto">
+      <summary>遊び方（30秒で読めます）</summary>
+      <ul>
+        <li>毎ターン<b>命令3回</b>まで出せます。<b>保有都市が5つ以上になると命令は4回</b>に増えます（5つ目を取ったそのターンから）。地図で自分の都市をタップして選んでください。</li>
+        <li>地図の<b>線で結ばれた都市同士が「隣」</b>です。都市を選ぶと、つながっている道と隣の都市が金色に光ります。<b>攻める・移動できるのは隣の都市だけ</b>です。</li>
+        <li><b>徴兵</b>：金40で兵が増えます（新兵が混ざると訓練度は少し下がります）。</li>
+        <li><b>訓練</b>：金25で訓練度アップ（劉備軍は+18、他は+15）。訓練度が高いほど戦いに強くなります。</li>
+        <li><b>開発</b>：金50で都市が発展し、毎ターンの収入が増えます。</li>
+        <li><b>攻める</b>：隣の都市へ出陣。連れていく武将と兵数を選べます。武将は1ターンに1回だけ出陣できます。</li>
+        <li><b>移動</b>：線でつながった味方の都市へ兵を移せます（命令1回、金はかかりません）。後方の兵を前線へ集めるのに使ってください。移動先の都市から、そのまま攻めることもできます。</li>
+        <li>守る側は城壁の分だけ有利です。兵数だけでなく訓練度と武将で差をつけましょう。</li>
+        <li>命令を使い切ると<b>自動でターン終了</b>します。命令が残っていても「ターン終了」ボタンで早めに終えることもできます。敵勢力も同じように動きます（敵も都市5つ以上で命令が1回増えます）。</li>
+        <li>収入はターン終了時に入ります。都市が多いほど豊かになります。</li>
+        <li>命令を出した都市は<b>灰色になって「済」</b>が付きます（同じ都市にもう一度命令することもできます）。命令を使い切ると自分の都市がすべて灰色になり、そのまま自動で次のターンへ進みます。</li>
+        <li>最長<b>50ターン</b>です。全都市統一か三君主の本拠すべてを押さえれば、その時点で勝利です。</li>
+      </ul>
+    </details>
+    <p class="foot-note">試作版です。遊んでみて「ここを直したい」があれば教えてください。</p>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="game" aria-label="ゲーム画面">
+    <div class="statusbar">
+      <div class="when"><span id="whenText">208年1月</span><small id="turnText">第1ターン / 50</small></div>
+      <div class="stats">
+        <span><span class="s-lbl">金</span><b id="goldText">300</b></span>
+        <span><span class="s-lbl">都市</span><b id="cityCountText">3</b><span class="s-lbl"> / 15</span></span>
+        <span><span class="s-lbl">命令</span><b id="cmdText">3</b><span class="pips" id="cmdPips"></span></span>
+        <button class="icon-btn" id="soundBtn" aria-pressed="true">音 ON</button>
+        <button class="icon-btn" id="quitBtn">君主を選び直す</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div>
+        <div class="map-panel" id="mapPanel">
+          <div class="map-stage">
+          <svg viewBox="0 0 800 600" role="img" aria-label="中国15都市の地図">
+            <defs>
+              <radialGradient id="landGlow" cx="50%" cy="42%" r="75%">
+                <stop offset="0%" stop-color="#31483d"/>
+                <stop offset="70%" stop-color="#243830"/>
+                <stop offset="100%" stop-color="#182620"/>
+              </radialGradient>
+            </defs>
+            <rect width="800" height="600" fill="url(#landGlow)"/>
+            <!-- rivers -->
+            <path d="M40,150 C200,110 330,150 470,120 C600,95 700,130 790,105" fill="none" stroke="#5d84a6" stroke-width="9" stroke-linecap="round" opacity=".55"/>
+            <path d="M30,540 C180,500 300,545 450,520 C590,497 690,530 790,500" fill="none" stroke="#5d84a6" stroke-width="11" stroke-linecap="round" opacity=".6"/>
+            <text x="640" y="92" fill="#8fb2cf" font-size="19" font-family="'Shippori Mincho B1',serif" opacity=".8">黄河</text>
+            <text x="470" y="562" fill="#8fb2cf" font-size="19" font-family="'Shippori Mincho B1',serif" opacity=".8">長江</text>
+            <!-- mountains -->
+            <g fill="none" stroke="#cbbd93" stroke-width="2.4" opacity=".34" stroke-linejoin="round">
+              <path d="M52,300 l26,-42 l26,42 M92,306 l22,-34 l22,34"/>
+              <path d="M255,262 l24,-38 l24,38 M292,268 l20,-30 l20,30"/>
+              <path d="M560,486 l24,-38 l24,38 M598,492 l20,-30 l20,30"/>
+              <path d="M690,250 l24,-38 l24,38"/>
+            </g>
+            <!-- region labels -->
+            <g fill="#e9e2cf" opacity=".28" font-family="'Shippori Mincho B1',serif" font-weight="800">
+              <text x="452" y="52" font-size="34" letter-spacing="10">魏</text>
+              <text x="66" y="428" font-size="34" letter-spacing="10">蜀</text>
+              <text x="700" y="408" font-size="34" letter-spacing="10">呉</text>
+            </g>
+            <g id="roadLayer"></g>
+          </svg>
+          <div id="cityLayer"></div>
+          </div>
+          <div class="legend" id="legend"></div>
+        </div>
+        <p class="hint" style="margin-top:10px">都市をタップすると詳細が出ます。選んだ都市から伸びる<b>金色の道</b>の先が隣の都市で、攻める・移動できるのはそこだけです。数字は兵数、金色の「本」は本拠地、灰色＋「済」は今ターン命令を出した都市です。</p>
+      </div>
+
+      <div class="side">
+        <div class="banner" id="modeBanner" role="status"></div>
+
+        <div class="card" id="cityCard">
+          <div class="city-head">
+            <span class="nm" id="selName">—</span>
+            <span class="owner-tag" id="selOwner">—</span>
+          </div>
+          <div class="city-nums">
+            <div><div class="v" id="selTroops">—</div><div class="k">兵数</div></div>
+            <div><div class="v" id="selTrain">—</div><div class="k">訓練度</div><div class="bar"><i id="selTrainBar" style="width:0%"></i></div></div>
+            <div><div class="v" id="selDev">—</div><div class="k">開発</div></div>
+            <div><div class="v" id="selIncome">—</div><div class="k">収入 / ターン</div></div>
+          </div>
+          <p class="hint" id="selHint"></p>
+          <div class="neighbors" id="neighborList"></div>
+
+          <div class="actions" id="actionBtns">
+            <button class="act-btn" id="btnRecruit"><span class="t">徴兵</span><span class="d" id="recruitDesc">金40</span></button>
+            <button class="act-btn" id="btnTrain"><span class="t">訓練</span><span class="d" id="trainDesc">金25 ・ 訓練度+15</span></button>
+            <button class="act-btn" id="btnDevelop"><span class="t">開発</span><span class="d">金50 ・ 収入アップ</span></button>
+            <button class="act-btn move" id="btnMove"><span class="t">移動</span><span class="d">味方の隣の都市へ兵を移す</span></button>
+            <button class="act-btn attack wide" id="btnAttack"><span class="t">攻める</span><span class="d">線でつながった隣の都市へ出陣</span></button>
+          </div>
+          <button class="endturn" id="btnEndTurn">ターン終了<small>敵勢力が動いて、次の月へ進みます</small></button>
+        </div>
+
+        <div class="card" id="attackPanel">
+          <h3>出陣の準備</h3>
+          <div class="vs-line">
+            <div class="side-box"><div class="nm" id="atkFrom">—</div><div class="n" id="atkFromSub">—</div></div>
+            <div class="vs">攻</div>
+            <div class="side-box"><div class="nm" id="atkTo">—</div><div class="n" id="atkToSub">—</div></div>
+          </div>
+          <div class="field-lbl">連れていく武将（1ターンに1回まで）</div>
+          <div class="gen-pick" id="genPick"></div>
+          <p class="hint" id="genSkill"></p>
+          <div class="field-lbl">出陣する兵数　<span class="troop-out" id="troopOut">—</span></div>
+          <input type="range" id="troopRange" min="1000" max="5000" step="500" value="3000" aria-label="出陣する兵数">
+          <div class="forecast" id="forecast">—<small>守る側は城壁の分だけ有利です</small></div>
+          <div class="row-btns">
+            <button class="btn-ghost" id="btnCancelAttack">やめる</button>
+            <button class="btn-war" id="btnGo">出陣</button>
+          </div>
+        </div>
+
+        <div class="card" id="movePanel">
+          <h3>兵の移動</h3>
+          <div class="vs-line">
+            <div class="side-box"><div class="nm" id="moveFromName">—</div><div class="n" id="moveFromSub">—</div></div>
+            <div class="vs move">移</div>
+            <div class="side-box"><div class="nm" id="moveToName">—</div><div class="n" id="moveToSub">—</div></div>
+          </div>
+          <div class="field-lbl">移動する兵数　<span class="troop-out" id="moveOut">—</span></div>
+          <input type="range" id="moveRange" min="500" max="5000" step="500" value="1500" aria-label="移動する兵数">
+          <div class="forecast" id="moveSummary">—</div>
+          <div class="row-btns">
+            <button class="btn-ghost" id="btnCancelMove">やめる</button>
+            <button class="btn-move-go" id="btnGoMove">移動する</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>配下の武将</h3>
+          <div class="gen-list" id="genList"></div>
+        </div>
+
+        <div class="card">
+          <h3>戦況</h3>
+          <ul class="log" id="logList"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- battle / end overlay -->
+<div class="overlay" id="overlay" role="dialog" aria-modal="true">
+  <div class="sheet" id="sheet"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ================= data ================= */
+var FACTIONS = {
+  cao:{ id:"cao", lord:"曹操", realm:"魏", color:"#2f5fb3", capital:"xuchang",
+        trait:"<b>覇道の君主。</b>領地は4都市と最大。徴兵で集まる兵が多く、序盤から攻めに出られる。",
+        recruit:1300, trainGain:15, devCost:50, defBonus:0,
+        generals:[
+          {name:"張遼", stat:92, kind:"武", skill:"突撃", desc:"劣勢（兵数が敵より少ない）だと戦力+18%", special:"charge"},
+          {name:"許褚", stat:96, kind:"武", skill:"虎痴", desc:"素の武力が高い、頼れる猛将", special:"none"},
+          {name:"夏侯惇", stat:90, kind:"武", skill:"不屈", desc:"敗れても味方の損害が3割減る", special:"tough"},
+          {name:"荀彧", stat:95, kind:"知", skill:"王佐の才", desc:"内政の天才。出陣時は計略で敵を弱らせる", special:"scheme"}
+        ]},
+  liu:{ id:"liu", lord:"劉備", realm:"蜀", color:"#2e7d4f", capital:"chengdu",
+        trait:"<b>仁徳の君主。</b>領地は3都市。関羽・張飛・趙雲・諸葛亮と武将が最強クラスで、少数精鋭で逆転を狙う。",
+        recruit:1000, trainGain:18, defBonus:0, devCost:50,
+        generals:[
+          {name:"関羽", stat:98, kind:"武", skill:"一騎打ち", desc:"武力98。ときどき敵将を討ち取り、敵戦力を大きく削る", special:"duel"},
+          {name:"張飛", stat:96, kind:"武", skill:"怒号", desc:"大声で敵の訓練度を無効化に近くする", special:"roar"},
+          {name:"趙雲", stat:95, kind:"武", skill:"単騎駆け", desc:"敗れても味方の損害が半分になる", special:"rescue"},
+          {name:"諸葛亮", stat:100, kind:"知", skill:"火計", desc:"出陣前に火計で敵兵の約12%を焼く", special:"fire"}
+        ]},
+  sun:{ id:"sun", lord:"孫権", realm:"呉", color:"#b33a2b", capital:"jianye",
+        trait:"<b>江東の若き君主。</b>領地は3都市。長江の守りが堅く、守城戦で強い。周瑜の火計で大軍を焼き払うのが醍醐味。",
+        recruit:1100, trainGain:15, defBonus:0.10, devCost:40,
+        generals:[
+          {name:"周瑜", stat:96, kind:"知", skill:"火計", desc:"出陣前に火計で敵兵の約12%を焼く", special:"fire"},
+          {name:"甘寧", stat:94, kind:"武", skill:"夜襲", desc:"夜襲で敵の訓練度を無効化に近くする", special:"roar"},
+          {name:"陸遜", stat:93, kind:"知", skill:"夷陵の炎", desc:"敵が大軍ほど計略が効く（敵兵数に応じて戦力増）", special:"ambush"},
+          {name:"太史慈", stat:93, kind:"武", skill:"弓の名手", desc:"安定して強い万能型", special:"none"}
+        ]}
+};
+var NEUTRAL = { id:"neutral", lord:"在地勢力", realm:"中立", color:"#7a7f7c" };
+
+var CITIES = [
+  {id:"tianshui", name:"天水", x:10, y:16, neighbors:["changan"]},
+  {id:"changan",  name:"長安", x:24, y:31, neighbors:["tianshui","jinyang","luoyang","hanzhong"]},
+  {id:"jinyang",  name:"晋陽", x:42, y:11, neighbors:["changan","luoyang","ye"]},
+  {id:"ye",       name:"鄴",   x:64, y:15, neighbors:["jinyang","luoyang","xuchang","beiping"]},
+  {id:"beiping",  name:"北平", x:86, y:10, neighbors:["ye","shouchun"]},
+  {id:"luoyang",  name:"洛陽", x:44, y:32, neighbors:["changan","jinyang","ye","xuchang","xiangyang"]},
+  {id:"xuchang",  name:"許昌", x:63, y:38, neighbors:["ye","luoyang","xiangyang","hefei","shouchun"]},
+  {id:"shouchun", name:"寿春", x:83, y:35, neighbors:["beiping","xuchang","hefei"]},
+  {id:"hanzhong", name:"漢中", x:27, y:53, neighbors:["changan","chengdu","xiangyang"]},
+  {id:"xiangyang",name:"襄陽", x:48, y:57, neighbors:["luoyang","xuchang","hanzhong","jiangling","hefei"]},
+  {id:"hefei",    name:"合肥", x:71, y:57, neighbors:["xuchang","shouchun","xiangyang","jianye"]},
+  {id:"chengdu",  name:"成都", x:17, y:83, neighbors:["hanzhong","jiangling"]},
+  {id:"jiangling",name:"江陵", x:40, y:82, neighbors:["chengdu","xiangyang","changsha"]},
+  {id:"changsha", name:"長沙", x:60, y:84, neighbors:["jiangling","jianye"]},
+  {id:"jianye",   name:"建業", x:86, y:74, neighbors:["hefei","changsha"]}
+];
+var INITIAL = {
+  xuchang:{owner:"cao",troops:5000,train:55,dev:2},
+  ye:{owner:"cao",troops:3500,train:50,dev:1},
+  luoyang:{owner:"cao",troops:3500,train:50,dev:2},
+  beiping:{owner:"cao",troops:3000,train:50,dev:1},
+  chengdu:{owner:"liu",troops:4500,train:60,dev:2},
+  hanzhong:{owner:"liu",troops:3500,train:60,dev:1},
+  jiangling:{owner:"liu",troops:3200,train:55,dev:1},
+  jianye:{owner:"sun",troops:4500,train:55,dev:2},
+  hefei:{owner:"sun",troops:3500,train:55,dev:1},
+  shouchun:{owner:"sun",troops:3200,train:55,dev:1},
+  tianshui:{owner:"neutral",troops:2400,train:40,dev:1},
+  changan:{owner:"neutral",troops:2800,train:40,dev:1},
+  jinyang:{owner:"neutral",troops:2600,train:40,dev:1},
+  xiangyang:{owner:"neutral",troops:3400,train:45,dev:2},
+  changsha:{owner:"neutral",troops:2700,train:40,dev:1}
+};
+var MAX_TURN = 50, COMMANDS = 3, COMMANDS_BONUS = 4, BONUS_CITY_COUNT = 5;
+var COST = { recruit:40, train:25 };
+
+/* ================= state ================= */
+var S = null;           // game state
+var difficulty = "normal";
+var soundOn = true;
+var audioCtx = null;
+
+function cityById(id){ for(var i=0;i<CITIES.length;i++) if(CITIES[i].id===id) return CITIES[i]; return null; }
+function factionOf(id){ return id==="neutral" ? NEUTRAL : FACTIONS[id]; }
+function fmt(n){ return Math.round(n).toLocaleString("ja-JP"); }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function rand(a,b){ return a + Math.random()*(b-a); }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+function newGame(playerId){
+  var cities = {};
+  CITIES.forEach(function(c){
+    var init = INITIAL[c.id];
+    cities[c.id] = { id:c.id, owner:init.owner, troops:init.troops, train:init.train, dev:init.dev, attackedThisTurn:false, actedThisTurn:false };
+  });
+  var gold = { cao:300, liu:300, sun:300 };
+  if(difficulty==="hard"){ ["cao","liu","sun"].forEach(function(f){ if(f!==playerId) gold[f]+=120; }); }
+  if(difficulty==="easy"){ gold[playerId]+=100; }
+  S = {
+    player: playerId, turn:1, gold:gold, cities:cities,
+    commands: COMMANDS, commandTotal: COMMANDS, bonusApplied: false,
+    selected: FACTIONS[playerId].capital,
+    mode:"normal", attackFrom:null, attackTo:null, attackGeneral:null, moveFrom:null, moveTo:null,
+    usedGenerals:{}, log:[], over:false, busy:false
+  };
+  addLog(playerId, FACTIONS[playerId].lord+"軍、出陣。天下統一への道が始まった。");
+  if(difficulty==="easy") addLog(playerId, "（やさしい）軍資金が多めに用意されている。");
+  if(difficulty==="hard") addLog(playerId, "（つよい）敵勢力は軍資金が豊富で、攻めも鋭い。");
+}
+
+function ownedCities(fid){
+  return CITIES.filter(function(c){ return S.cities[c.id].owner===fid; }).map(function(c){ return S.cities[c.id]; });
+}
+function commandTotalFor(fid){ return ownedCities(fid).length>=BONUS_CITY_COUNT ? COMMANDS_BONUS : COMMANDS; }
+/* 都市が5つ以上になったら、そのターンの命令を4回に増やす（1ターンに1回だけ） */
+function maybeGrantCommandBonus(){
+  if(S.bonusApplied || ownedCities(S.player).length<BONUS_CITY_COUNT) return false;
+  S.bonusApplied = true;
+  S.commandTotal = COMMANDS_BONUS;
+  S.commands++;
+  addLog(S.player, "都市が"+ownedCities(S.player).length+"つになった。命令が4回に増えた！");
+  return true;
+}
+var autoEndTimer = null;
+function scheduleAutoEndTurn(delay){
+  if(S.over || S.commands>0) return;
+  var game = S;
+  clearTimeout(autoEndTimer);
+  autoEndTimer = setTimeout(function(){
+    if(S!==game || S.over || S.commands>0) return;
+    endTurn();
+  }, delay||1100);
+}
+function incomeOf(city){ return 35 + city.dev*18; }
+function troopCap(city){ return 9000 + city.dev*1200; }
+function isCapital(cityId){
+  return ["cao","liu","sun"].some(function(f){ return FACTIONS[f].capital===cityId; });
+}
+function capitalOwner(cityId){
+  var f = ["cao","liu","sun"].filter(function(x){ return FACTIONS[x].capital===cityId; })[0];
+  return f || null;
+}
+
+/* ================= sound ================= */
+function beep(freq, dur, type, gain){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type||"sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain||0.06, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (dur||0.12));
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + (dur||0.12));
+  }catch(e){}
+}
+function drum(){ beep(90,0.28,"triangle",0.16); setTimeout(function(){beep(70,0.35,"triangle",0.18);},140); }
+function chime(){ beep(880,0.14,"sine",0.05); setTimeout(function(){beep(1318,0.2,"sine",0.05);},110); }
+
+/* ================= log / toast ================= */
+function addLog(fid, text){
+  S.log.unshift({ fid:fid, turn:S.turn, text:text });
+  if(S.log.length>40) S.log.length = 40;
+}
+var toastTimer = null;
+function toast(msg){
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2400);
+}
+
+/* ================= battle math ================= */
+function generalFactor(gen){
+  if(!gen) return 1;
+  return 1 + (gen.stat - 80) / 110;   // stat98 -> 1.16, stat90 -> 1.09
+}
+function trainFactor(train){ return 0.7 + train/100*0.6; }  // 30->0.88 60->1.06 100->1.30
+
+function expectedPowers(fromCity, toCity, sendTroops, gen){
+  var defTroops = toCity.troops;
+  if(gen && gen.special==="fire") defTroops = defTroops * 0.88;
+  var att = sendTroops * trainFactor(fromCity.train) * generalFactor(gen);
+  if(gen && gen.special==="charge" && sendTroops < defTroops) att *= 1.18;
+  if(gen && gen.special==="ambush" && defTroops > sendTroops) att *= 1 + Math.min(0.22,(defTroops/sendTroops-1)*0.25);
+  var defTrain = toCity.train;
+  if(gen && gen.special==="roar") defTrain = Math.round(defTrain*0.35);
+  var castle = isCapital(toCity.id) ? 1.35 : 1.2;
+  var defBonus = (toCity.owner!=="neutral" && FACTIONS[toCity.owner].defBonus) ? FACTIONS[toCity.owner].defBonus : 0;
+  var defGen = defenderGeneral(toCity.owner);
+  var def = defTroops * trainFactor(defTrain) * castle * (1+defBonus) * generalFactor(defGen);
+  return { att:att, def:def, defTroops:defTroops, defGen:defGen };
+}
+function defenderGeneral(owner){
+  if(owner==="neutral") return { name:"守将", stat:76, kind:"武", skill:"守城" };
+  var gens = FACTIONS[owner].generals;
+  return gens[Math.floor(Math.random()*gens.length)];
+}
+
+/* Resolves a battle, mutates state, returns result object. */
+function resolveBattle(fromId, toId, sendTroops, gen){
+  var from = S.cities[fromId], to = S.cities[toId];
+  var attacker = from.owner, defender = to.owner;
+  var notes = [];
+  var exp = expectedPowers(from, to, sendTroops, gen);
+  if(gen && gen.special==="fire"){
+    var burned = Math.round(to.troops - exp.defTroops);
+    to.troops = Math.round(exp.defTroops);
+    notes.push(gen.name+"の火計！ "+cityById(toId).name+"の兵"+fmt(burned)+"が焼かれた。");
+  }
+  var attP = exp.att * rand(0.86,1.14);
+  var defP = exp.def * rand(0.86,1.14);
+  if(gen && gen.special==="duel" && Math.random()<0.28){
+    defP *= 0.72;
+    notes.push(gen.name+"、一騎打ちで敵将を討ち取った！ 敵軍は総崩れになった。");
+  }
+  var ratio = attP / Math.max(1,defP);
+  var attWin = attP > defP;
+  var attLossRate = clamp(0.55/ratio, 0.12, 0.82);
+  var defLossRate = clamp(0.55*ratio, 0.12, 0.95);
+  if(!attWin && gen && gen.special==="rescue"){ attLossRate *= 0.5; notes.push(gen.name+"が殿（しんがり）を務め、味方の損害を抑えた。"); }
+  if(!attWin && gen && gen.special==="tough"){ attLossRate *= 0.7; notes.push(gen.name+"は矢を受けながらも退かなかった。"); }
+  var attLoss = Math.round(sendTroops * attLossRate);
+  var defLoss = Math.round(to.troops * defLossRate);
+  var attRemain = Math.max(0, sendTroops - attLoss);
+  var defRemain = Math.max(0, to.troops - defLoss);
+
+  from.troops -= sendTroops;
+  from.attackedThisTurn = true;
+
+  if(attWin){
+    // defender remnants retreat to an adjacent friendly city if possible
+    var retreatTo = null;
+    if(defender!=="neutral" && defRemain>0){
+      var opts = cityById(toId).neighbors.filter(function(n){ return S.cities[n].owner===defender; });
+      if(opts.length){ retreatTo = opts[0]; S.cities[retreatTo].troops = Math.min(troopCap(S.cities[retreatTo]), S.cities[retreatTo].troops + Math.round(defRemain*0.6)); }
+    }
+    to.owner = attacker;
+    to.troops = Math.max(400, attRemain);
+    to.train = clamp(Math.round(from.train*0.85), 20, 100);
+    notes.push(cityById(toId).name+"は陥落した。");
+    if(retreatTo) notes.push("敗残兵は"+cityById(retreatTo).name+"へ退いた。");
+  } else {
+    from.troops += attRemain;
+    to.troops = Math.max(300, defRemain);
+    notes.push(cityById(fromId).name+"の軍は退却した。");
+  }
+  return {
+    attWin:attWin, attacker:attacker, defender:defender, fromId:fromId, toId:toId,
+    sendTroops:sendTroops, attLoss:attLoss, defLoss:defLoss,
+    defGen:exp.defGen, gen:gen, notes:notes,
+    attPower:attP, defPower:defP
+  };
+}
+
+/* ================= player actions ================= */
+function spendCommand(){
+  S.commands--;
+}
+function markActed(cityId){
+  if(S.cities[cityId]) S.cities[cityId].actedThisTurn = true;
+}
+function doRecruit(){
+  var c = S.cities[S.selected], f = FACTIONS[S.player];
+  if(S.commands<=0 || S.gold[S.player]<COST.recruit) return;
+  var amount = Math.min(f.recruit, troopCap(c)-c.troops);
+  if(amount<=0){ toast("これ以上兵を置けません（開発で上限が上がります）"); return; }
+  S.gold[S.player]-=COST.recruit; spendCommand(); markActed(c.id);
+  c.train = Math.round((c.train*c.troops + 30*amount)/(c.troops+amount));
+  c.troops += amount;
+  beep(523,0.1,"triangle",0.05);
+  addLog(S.player, cityById(c.id).name+"で徴兵。兵+"+fmt(amount)+"（訓練度"+c.train+"）。");
+  toast(cityById(c.id).name+" 兵+"+fmt(amount));
+  render();
+  scheduleAutoEndTurn();
+}
+function doTrain(){
+  var c = S.cities[S.selected], f = FACTIONS[S.player];
+  if(S.commands<=0 || S.gold[S.player]<COST.train) return;
+  if(c.train>=100){ toast("訓練度はすでに最大です"); return; }
+  S.gold[S.player]-=COST.train; spendCommand(); markActed(c.id);
+  c.train = Math.min(100, c.train + f.trainGain);
+  beep(659,0.1,"triangle",0.05);
+  addLog(S.player, cityById(c.id).name+"で訓練。訓練度"+c.train+"になった。");
+  toast(cityById(c.id).name+" 訓練度 "+c.train);
+  render();
+  scheduleAutoEndTurn();
+}
+function doDevelop(){
+  var c = S.cities[S.selected], f = FACTIONS[S.player];
+  if(S.commands<=0 || S.gold[S.player]<f.devCost) return;
+  if(c.dev>=5){ toast("開発はすでに最大です"); return; }
+  S.gold[S.player]-=f.devCost; spendCommand(); markActed(c.id);
+  c.dev++;
+  beep(784,0.12,"triangle",0.05);
+  addLog(S.player, cityById(c.id).name+"を開発（Lv"+c.dev+"）。収入が増えた。");
+  toast(cityById(c.id).name+" 開発Lv"+c.dev);
+  render();
+  scheduleAutoEndTurn();
+}
+
+/* ================= AI ================= */
+function aiTakeTurn(fid){
+  var f = FACTIONS[fid];
+  var actions = (difficulty==="easy" ? 2 : 3) + (ownedCities(fid).length>=BONUS_CITY_COUNT ? 1 : 0);
+  var threshold = difficulty==="easy" ? 1.4 : difficulty==="hard" ? 1.04 : 1.16;
+  var recruitAmt = Math.round(f.recruit * (difficulty==="hard" ? 1.2 : difficulty==="easy" ? 0.85 : 1));
+  var maxAttacks = difficulty==="hard" ? 2 : 1;   // AIの攻めは1ターン1回まで（つよいのみ2回）
+  var attacksDone = 0;
+  var movesDone = 0;
+  for(var i=0;i<actions;i++){
+    var mine = ownedCities(fid);
+    if(!mine.length) return;
+    // 1) attack if a good opportunity exists
+    var best = null;
+    if(attacksDone>=maxAttacks) best = null;
+    else
+    mine.forEach(function(c){
+      if(c.troops<2600 || c.attackedThisTurn) return;
+      cityById(c.id).neighbors.forEach(function(nid){
+        var t = S.cities[nid];
+        if(t.owner===fid) return;
+        var send = Math.min(c.troops-700, Math.round(c.troops*0.82));
+        if(send<1800) return;
+        var gen = bestGeneral(fid);
+        var exp = expectedPowers(c, t, send, gen);
+        var ratio = exp.att/exp.def;
+        var score = ratio + (t.owner==="neutral"?0.12:0) + (isCapital(nid)&&t.owner!==fid?0.05:0) + Math.random()*0.06;
+        // プレイヤーの都市は、かなり有利なときだけ攻める（序盤に理不尽に奪われないように）
+        var need = threshold + (t.owner===S.player ? 0.22 : 0) + (S.turn<=1 && t.owner===S.player ? 0.25 : 0);
+        if(ratio>=need && (!best || score>best.score)){
+          best = { from:c.id, to:nid, send:send, gen:gen, score:score };
+        }
+      });
+    });
+    if(best && Math.random() < (difficulty==="easy"?0.75:0.95)){
+      attacksDone++;
+      var res = resolveBattle(best.from, best.to, best.send, best.gen);
+      var aName = FACTIONS[fid].lord+"軍", fromN = cityById(best.from).name, toN = cityById(best.to).name;
+      if(res.attWin){
+        addLog(fid, aName+"（"+(best.gen?best.gen.name:"")+"）が"+fromN+"から"+toN+"を攻め、占領した。");
+        if(res.defender===S.player) S.playerLostCity = toN;
+      } else {
+        addLog(fid, aName+"が"+fromN+"から"+toN+"を攻めたが、撃退された。");
+        if(res.defender===S.player) S.playerDefended = toN;
+      }
+      continue;
+    }
+    // 1.5) move troops from a strong rear city to a weak frontier city (once per turn)
+    if(movesDone<1){
+      var frontierCities = mine.filter(function(c){
+        return cityById(c.id).neighbors.some(function(n){ return S.cities[n].owner!==fid; });
+      });
+      var weakFront = frontierCities.slice().sort(function(a,b){ return a.troops-b.troops; })[0];
+      if(weakFront && weakFront.troops<2800){
+        var donors = cityById(weakFront.id).neighbors
+          .map(function(n){ return S.cities[n]; })
+          .filter(function(c){ return c.owner===fid && c.troops>=4200; })
+          .sort(function(a,b){ return b.troops-a.troops; });
+        if(donors.length){
+          var donor = donors[0];
+          var moveAmt = Math.floor(Math.min(2000, donor.troops-2200, troopCap(weakFront)-weakFront.troops)/500)*500;
+          if(moveAmt>=1000){
+            movesDone++;
+            weakFront.train = Math.round((weakFront.train*weakFront.troops + donor.train*moveAmt)/(weakFront.troops+moveAmt));
+            donor.troops -= moveAmt;
+            weakFront.troops += moveAmt;
+            addLog(fid, FACTIONS[fid].lord+"軍が"+cityById(donor.id).name+"から"+cityById(weakFront.id).name+"へ兵"+fmt(moveAmt)+"を移動した。");
+            continue;
+          }
+        }
+      }
+    }
+    // 2) recruit at weakest frontier city
+    var frontier = mine.filter(function(c){
+      return cityById(c.id).neighbors.some(function(n){ return S.cities[n].owner!==fid; });
+    });
+    var pool = frontier.length ? frontier : mine;
+    var weakest = pool.slice().sort(function(a,b){ return a.troops-b.troops; })[0];
+    if(S.gold[fid]>=COST.recruit && weakest.troops<5200){
+      var amount = Math.min(recruitAmt, troopCap(weakest)-weakest.troops);
+      if(amount>0){
+        S.gold[fid]-=COST.recruit;
+        weakest.train = Math.round((weakest.train*weakest.troops + 30*amount)/(weakest.troops+amount));
+        weakest.troops += amount;
+        continue;
+      }
+    }
+    // 3) train lowest-training frontier city
+    var lowTrain = pool.slice().sort(function(a,b){ return a.train-b.train; })[0];
+    if(S.gold[fid]>=COST.train && lowTrain.train<85){
+      S.gold[fid]-=COST.train;
+      lowTrain.train = Math.min(100, lowTrain.train + f.trainGain);
+      continue;
+    }
+    // 4) develop capital / richest city
+    var devTarget = mine.slice().sort(function(a,b){ return a.dev-b.dev; })[0];
+    if(S.gold[fid]>=f.devCost && devTarget.dev<5){
+      S.gold[fid]-=f.devCost; devTarget.dev++;
+      continue;
+    }
+    // 5) recruit anywhere if rich
+    if(S.gold[fid]>=COST.recruit){
+      var amount2 = Math.min(recruitAmt, troopCap(weakest)-weakest.troops);
+      if(amount2>0){
+        S.gold[fid]-=COST.recruit;
+        weakest.train = Math.round((weakest.train*weakest.troops + 30*amount2)/(weakest.troops+amount2));
+        weakest.troops += amount2;
+      }
+    }
+  }
+}
+function bestGeneral(fid){
+  var gens = FACTIONS[fid].generals.slice().sort(function(a,b){ return b.stat-a.stat; });
+  return gens[0];
+}
+
+function randomEvent(){
+  if(Math.random()>0.34) return;
+  var mine = ownedCities(S.player);
+  if(!mine.length) return;
+  var ev = pick(["harvest","merchant","reinforce","morale","plague"]);
+  if(ev==="harvest"){ S.gold[S.player]+=90; addLog(S.player,"【出来事】豊作だ。金+90。"); toast("豊作！ 金+90"); }
+  if(ev==="merchant"){ S.gold[S.player]+=60; addLog(S.player,"【出来事】商人が軍資金を寄付してくれた。金+60。"); toast("商人の寄付 金+60"); }
+  if(ev==="reinforce"){
+    var cap = S.cities[FACTIONS[S.player].capital];
+    if(cap.owner===S.player){ cap.troops=Math.min(troopCap(cap),cap.troops+800); addLog(S.player,"【出来事】義勇兵が集まった。本拠の兵+800。"); toast("義勇兵 兵+800"); }
+  }
+  if(ev==="morale"){ mine.forEach(function(c){ c.train=Math.min(100,c.train+8); }); addLog(S.player,"【出来事】兵の士気が上がった。全都市の訓練度+8。"); toast("士気高揚 訓練度+8"); }
+  if(ev==="plague"){
+    var c = pick(mine); var loss = Math.round(c.troops*0.1);
+    c.troops = Math.max(300, c.troops-loss);
+    addLog(S.player,"【出来事】"+cityById(c.id).name+"で疫病。兵-"+fmt(loss)+"。");
+    toast(cityById(c.id).name+"で疫病… 兵-"+fmt(loss));
+  }
+}
+
+function endTurn(){
+  if(S.over || S.busy) return;
+  S.busy = true;
+  S.playerLostCity = null; S.playerDefended = null;
+  drum();
+  // AI factions act
+  ["cao","liu","sun"].forEach(function(fid){
+    if(fid!==S.player && ownedCities(fid).length) aiTakeTurn(fid);
+  });
+  // neutral cities slowly gather troops
+  CITIES.forEach(function(c){
+    var city = S.cities[c.id];
+    if(city.owner==="neutral") city.troops = Math.min(5200, city.troops+220);
+  });
+  // income
+  ["cao","liu","sun"].forEach(function(fid){
+    var inc = ownedCities(fid).reduce(function(s,c){ return s+incomeOf(c); },0);
+    S.gold[fid] += inc;
+    if(fid===S.player) S.lastIncome = inc;
+  });
+  S.turn++;
+  S.commandTotal = commandTotalFor(S.player);
+  S.commands = S.commandTotal;
+  S.bonusApplied = S.commandTotal>=COMMANDS_BONUS;
+  S.usedGenerals = {};
+  CITIES.forEach(function(c){ S.cities[c.id].attackedThisTurn = false; S.cities[c.id].actedThisTurn = false; });
+  S.mode = "normal"; S.attackFrom = null; S.attackTo = null; S.moveFrom = null; S.moveTo = null;
+  if(!ownedCities(S.player).some(function(c){ return c.id===S.selected; })){
+    var mine = ownedCities(S.player);
+    if(mine.length) S.selected = mine[0].id;
+  }
+  if(S.playerLostCity) toast(S.playerLostCity+"を奪われた…！");
+  else if(S.playerDefended) toast(S.playerDefended+"を守りきった！");
+  else toast("収入 金+"+S.lastIncome+"。新しい月が始まった");
+  randomEvent();
+  S.busy = false;
+  render();
+  checkGameEnd();
+}
+
+/* ================= win / lose ================= */
+function checkGameEnd(){
+  if(S.over) return;
+  var mine = ownedCities(S.player).length;
+  var capitalsHeld = ["cao","liu","sun"].filter(function(f){
+    return S.cities[FACTIONS[f].capital].owner===S.player;
+  }).length;
+  if(mine===0) return gameOver(false, "領地をすべて失った…");
+  if(mine===CITIES.length) return gameOver(true, "全"+CITIES.length+"都市を統一した！");
+  if(capitalsHeld===3) return gameOver(true, "三君主の本拠をすべて押さえた。天下は決した！");
+  // an AI unified / took all capitals
+  var aiWin = ["cao","liu","sun"].filter(function(f){
+    if(f===S.player) return false;
+    var caps = ["cao","liu","sun"].filter(function(g){ return S.cities[FACTIONS[g].capital].owner===f; }).length;
+    return ownedCities(f).length===CITIES.length || caps===3;
+  })[0];
+  if(aiWin) return gameOver(false, FACTIONS[aiWin].lord+"が天下を統一してしまった…");
+  if(S.turn>MAX_TURN){
+    var counts = ["cao","liu","sun"].map(function(f){ return {f:f,n:ownedCities(f).length}; })
+      .sort(function(a,b){ return b.n-a.n; });
+    if(counts[0].f===S.player && counts[0].n>counts[1].n)
+      return gameOver(true, MAX_TURN+"ターンを終え、最多の"+counts[0].n+"都市を治めた。");
+    if(counts[0].n===mine)
+      return gameOver(false, MAX_TURN+"ターンを終え、"+mine+"都市で並んだが、統一には届かなかった…");
+    return gameOver(false, MAX_TURN+"ターンを終え、"+FACTIONS[counts[0].f].lord+"の"+counts[0].n+"都市に及ばなかった…");
+  }
+}
+function gameOver(win, reason){
+  S.over = true;
+  var mine = ownedCities(S.player);
+  var troops = mine.reduce(function(s,c){ return s+c.troops; },0);
+  var score = mine.length*700 + Math.min(3000, Math.round(troops/10)) + Math.min(1500, S.gold[S.player]) + (win?3000:0) + Math.max(0,(MAX_TURN-S.turn))*40;
+  var rank = !win ? "―" : score>=13500 ? "S" : score>=11000 ? "A" : score>=9000 ? "B" : "C";
+  if(win) chime(); else beep(196,0.5,"triangle",0.08);
+  showSheet(
+    '<h2>'+(win?"天下統一":"敗北")+'</h2>'+
+    '<p class="sub">'+reason+'</p>'+
+    (win?'<div class="rank">'+rank+'</div><p class="sub" style="margin:0">評価ランク</p>':'')+
+    '<div class="score-grid">'+
+      '<div><div class="v">'+mine.length+' / '+CITIES.length+'</div><div class="k">治めた都市</div></div>'+
+      '<div><div class="v">'+fmt(troops)+'</div><div class="k">総兵力</div></div>'+
+      '<div><div class="v">'+fmt(score)+'</div><div class="k">スコア</div></div>'+
+    '</div>'+
+    '<p class="sub">'+FACTIONS[S.player].lord+'軍・'+Math.min(S.turn,MAX_TURN)+'ターン・難易度「'+diffLabel()+'」</p>'+
+    '<button class="ok-btn" id="againBtn">もう一度あそぶ</button>'+
+    '<button class="btn-ghost" id="backBtn" style="width:100%;margin-top:10px">君主を選び直す</button>'
+  );
+  document.getElementById("againBtn").onclick = function(){ hideSheet(); startGame(S.player); };
+  document.getElementById("backBtn").onclick = function(){ hideSheet(); showStart(); };
+  render();
+}
+function diffLabel(){ return difficulty==="easy"?"やさしい":difficulty==="hard"?"つよい":"ふつう"; }
+
+/* ================= rendering ================= */
+function $(id){ return document.getElementById(id); }
+
+function renderStart(){
+  var grid = $("lordGrid");
+  grid.innerHTML = ["cao","liu","sun"].map(function(fid){
+    var f = FACTIONS[fid];
+    var cities = CITIES.filter(function(c){ return INITIAL[c.id].owner===fid; });
+    var troops = cities.reduce(function(s,c){ return s+INITIAL[c.id].troops; },0);
+    return '<button class="lord-card" data-lord="'+fid+'" style="--fc:'+f.color+'" aria-label="'+f.lord+'で始める">'+
+      '<span class="flag">'+f.realm+'</span>'+
+      '<h2>'+f.lord+'</h2><div class="realm">'+f.realm+' の 君 主</div>'+
+      '<p class="trait">'+f.trait+'</p>'+
+      '<dl class="meta">'+
+        '<div style="display:contents"><dt>初期領地</dt><dd>'+cities.map(function(c){return c.name;}).join("・")+'</dd></div>'+
+        '<div style="display:contents"><dt>初期兵力</dt><dd>'+fmt(troops)+'</dd></div>'+
+        '<div style="display:contents"><dt>徴兵</dt><dd>1回 +'+fmt(f.recruit)+'</dd></div>'+
+        '<div style="display:contents"><dt>本拠</dt><dd>'+cityById(f.capital).name+'</dd></div>'+
+      '</dl>'+
+      '<div class="gen-chips">'+f.generals.map(function(g){
+        return '<span>'+g.name+' '+g.kind+g.stat+'</span>';
+      }).join("")+'</div>'+
+      '<span class="start-cta">'+f.lord+'で始める</span>'+
+    '</button>';
+  }).join("");
+  grid.querySelectorAll("[data-lord]").forEach(function(btn){
+    btn.onclick = function(){ startGame(btn.getAttribute("data-lord")); };
+  });
+}
+
+function buildMap(){
+  // roads
+  var seen = {}, lines = "";
+  CITIES.forEach(function(c){
+    c.neighbors.forEach(function(n){
+      var key = [c.id,n].sort().join("-");
+      if(seen[key]) return; seen[key]=1;
+      var t = cityById(n);
+      lines += '<g class="road-group" data-a="'+c.id+'" data-b="'+n+'">'+
+        '<line class="road-casing" x1="'+(c.x*8)+'" y1="'+(c.y*6)+'" x2="'+(t.x*8)+'" y2="'+(t.y*6)+'"/>'+
+        '<line class="road-core" x1="'+(c.x*8)+'" y1="'+(c.y*6)+'" x2="'+(t.x*8)+'" y2="'+(t.y*6)+'"/></g>';
+    });
+  });
+  $("roadLayer").innerHTML = lines;
+  // city buttons
+  $("cityLayer").innerHTML = CITIES.map(function(c){
+    return '<button class="city-btn" id="city-'+c.id+'" data-city="'+c.id+'" '+
+      'style="left:'+c.x+'%;top:'+c.y+'%" aria-label="'+c.name+'">'+
+      (isCapital(c.id)?'<span class="cap">本</span>':'')+'<span class="done" hidden>済</span>'+
+      '<span class="cname">'+c.name+'</span><span class="ctroops"></span></button>';
+  }).join("");
+  $("cityLayer").querySelectorAll("[data-city]").forEach(function(btn){
+    btn.onclick = function(){ onCityTap(btn.getAttribute("data-city")); };
+  });
+  $("legend").innerHTML = ["cao","liu","sun","neutral"].map(function(fid){
+    var f = factionOf(fid);
+    var label = fid==="neutral" ? "中立" : f.lord+"（"+f.realm+"）";
+    return '<span><i style="background:'+f.color+'"></i>'+label+' <b id="legend-'+fid+'"></b></span>';
+  }).join("") + '<span><i class="road-swatch"></i>線＝隣の都市（攻める・移動できる）</span>' +
+    '<span><i style="background:#6f7772"></i>灰色＋済＝命令済み</span>';
+}
+
+function onCityTap(cityId){
+  if(!S || S.over || S.busy) return;
+  if(S.mode==="attackTarget"){
+    var from = S.cities[S.attackFrom];
+    if(cityId===S.attackFrom){ cancelAttack(); return; }
+    if(cityById(S.attackFrom).neighbors.indexOf(cityId)>=0 && S.cities[cityId].owner!==S.player){
+      S.attackTo = cityId; S.mode = "attackConfirm";
+      S.attackGeneral = firstAvailableGeneral();
+      setupAttackPanel();
+      beep(440,0.08,"triangle",0.05);
+      render();
+      document.getElementById("attackPanel").scrollIntoView({behavior:"smooth", block:"center"});
+      return;
+    }
+    toast("攻められるのは、光っている隣の都市だけです");
+    return;
+  }
+  if(S.mode==="moveTarget"){
+    if(cityId===S.moveFrom){ cancelMove(); return; }
+    if(cityById(S.moveFrom).neighbors.indexOf(cityId)>=0 && S.cities[cityId].owner===S.player){
+      if(S.cities[cityId].troops>=troopCap(S.cities[cityId])){
+        toast(cityById(cityId).name+"は兵がいっぱいで、これ以上置けません");
+        return;
+      }
+      S.moveTo = cityId; S.mode = "moveConfirm";
+      setupMovePanel();
+      beep(494,0.08,"triangle",0.05);
+      render();
+      document.getElementById("movePanel").scrollIntoView({behavior:"smooth", block:"center"});
+      return;
+    }
+    toast("移動できるのは、線でつながった味方の都市だけです");
+    return;
+  }
+  S.selected = cityId;
+  beep(392,0.06,"sine",0.035);
+  render();
+}
+function firstAvailableGeneral(){
+  var gens = FACTIONS[S.player].generals;
+  for(var i=0;i<gens.length;i++) if(!S.usedGenerals[gens[i].name]) return gens[i].name;
+  return null;
+}
+function cancelAttack(){
+  S.mode="normal"; S.attackFrom=null; S.attackTo=null;
+  render();
+}
+function cancelMove(){
+  S.mode="normal"; S.moveFrom=null; S.moveTo=null;
+  render();
+}
+
+function setupAttackPanel(){
+  var from = S.cities[S.attackFrom], to = S.cities[S.attackTo];
+  $("atkFrom").textContent = cityById(from.id).name;
+  $("atkFromSub").textContent = FACTIONS[S.player].lord+"軍 ・ 兵"+fmt(from.troops)+" ・ 訓練"+from.train;
+  $("atkTo").textContent = cityById(to.id).name;
+  $("atkToSub").textContent = factionOf(to.owner).lord+(to.owner==="neutral"?"":"軍")+" ・ 兵"+fmt(to.troops)+" ・ 訓練"+to.train;
+  var range = $("troopRange");
+  var maxSend = Math.max(1000, from.troops-500);
+  range.min = 1000; range.max = maxSend; range.step = 500;
+  range.value = clamp(Math.round(from.troops*0.75/500)*500, 1000, maxSend);
+  renderGenPick();
+  updateForecast();
+}
+function currentGeneral(){
+  if(!S.attackGeneral) return null;
+  return FACTIONS[S.player].generals.filter(function(g){ return g.name===S.attackGeneral; })[0] || null;
+}
+function renderGenPick(){
+  var gens = FACTIONS[S.player].generals;
+  var html = gens.map(function(g){
+    var used = !!S.usedGenerals[g.name];
+    return '<button data-gen="'+g.name+'" aria-pressed="'+(S.attackGeneral===g.name)+'" '+(used?"disabled":"")+'>'+
+      g.name+' '+g.kind+g.stat+(used?"（出陣済）":"")+'</button>';
+  }).join("");
+  html += '<button data-gen="" aria-pressed="'+(!S.attackGeneral)+'">武将なし</button>';
+  $("genPick").innerHTML = html;
+  $("genPick").querySelectorAll("[data-gen]").forEach(function(b){
+    b.onclick = function(){
+      S.attackGeneral = b.getAttribute("data-gen") || null;
+      renderGenPick(); updateForecast();
+    };
+  });
+  var g = currentGeneral();
+  $("genSkill").textContent = g ? "【"+g.skill+"】"+g.desc : "武将なしでも攻められますが、戦力は下がります。";
+}
+function updateForecast(){
+  var from = S.cities[S.attackFrom], to = S.cities[S.attackTo];
+  var send = parseInt($("troopRange").value,10);
+  $("troopOut").textContent = fmt(send)+" 兵（残り守備 "+fmt(from.troops-send)+"）";
+  var exp = expectedPowers(from, to, send, currentGeneral());
+  var ratio = exp.att/exp.def;
+  var label, color;
+  if(ratio>=1.45){ label="大優勢 — ほぼ勝てる"; color="var(--liu)"; }
+  else if(ratio>=1.12){ label="優勢 — 勝ちやすい"; color="var(--liu)"; }
+  else if(ratio>=0.9){ label="互角 — 運次第"; color="var(--gold)"; }
+  else if(ratio>=0.68){ label="不利 — 損害が大きい"; color="var(--vermillion)"; }
+  else { label="大不利 — まず兵を集めよう"; color="var(--vermillion)"; }
+  $("forecast").innerHTML = '勝算の目安：<span style="color:'+color+'">'+label+'</span>'+
+    '<small>守る側は城壁の分だけ有利です。武将の特殊能力で逆転もありえます</small>';
+}
+
+function doAttack(){
+  if(S.commands<=0) return;
+  var from = S.cities[S.attackFrom], to = S.cities[S.attackTo];
+  var send = parseInt($("troopRange").value,10);
+  var gen = currentGeneral();
+  spendCommand(); markActed(from.id);
+  if(gen) S.usedGenerals[gen.name] = true;
+  var res = resolveBattle(from.id, to.id, send, gen);
+  if(maybeGrantCommandBonus()) res.notes.push("都市が5つ以上になった。命令が4回に増えた！");
+  S.mode = "normal"; S.attackFrom = null; S.attackTo = null;
+  if(res.attWin) S.selected = to.id;
+  drum();
+  var fromN = cityById(res.fromId).name, toN = cityById(res.toId).name;
+  addLog(S.player, fromN+"から"+toN+"へ出陣（"+(gen?gen.name:"武将なし")+"・兵"+fmt(send)+"）。"+
+    (res.attWin ? toN+"を占領した！" : "撃退された…"));
+  render();
+  showBattleResult(res);
+  checkGameEnd();
+}
+
+function setupMovePanel(){
+  var from = S.cities[S.moveFrom], to = S.cities[S.moveTo];
+  $("moveFromName").textContent = cityById(from.id).name;
+  $("moveFromSub").textContent = "兵"+fmt(from.troops)+" ・ 訓練"+from.train;
+  $("moveToName").textContent = cityById(to.id).name;
+  $("moveToSub").textContent = "兵"+fmt(to.troops)+" ・ 訓練"+to.train;
+  var range = $("moveRange");
+  var maxMove = Math.floor(Math.min(from.troops-500, troopCap(to)-to.troops)/500)*500;
+  range.min = 500; range.max = Math.max(500, maxMove); range.step = 500;
+  range.value = clamp(Math.round(from.troops*0.5/500)*500, 500, Math.max(500, maxMove));
+  updateMoveSummary();
+}
+function updateMoveSummary(){
+  if(!S.moveFrom || !S.moveTo) return;
+  var from = S.cities[S.moveFrom], to = S.cities[S.moveTo];
+  var amount = parseInt($("moveRange").value,10);
+  $("moveOut").textContent = fmt(amount)+" 兵";
+  var destTrain = Math.round((to.train*to.troops + from.train*amount)/(to.troops+amount));
+  $("moveSummary").innerHTML =
+    cityById(to.id).name+"の兵は "+fmt(to.troops+amount)+"（訓練度"+destTrain+"）に。"+
+    cityById(from.id).name+"には "+fmt(from.troops-amount)+" 残ります。"+
+    '<small>命令を1回使います（金はかかりません）。移動先からそのまま攻めることもできます</small>';
+}
+function doMove(){
+  if(S.commands<=0 || !S.moveFrom || !S.moveTo) return;
+  var from = S.cities[S.moveFrom], to = S.cities[S.moveTo];
+  var amount = Math.min(parseInt($("moveRange").value,10), from.troops-500, troopCap(to)-to.troops);
+  if(amount<500){ toast("これ以上は移動できません"); return; }
+  spendCommand(); markActed(from.id);
+  to.train = Math.round((to.train*to.troops + from.train*amount)/(to.troops+amount));
+  from.troops -= amount;
+  to.troops += amount;
+  var fromN = cityById(from.id).name, toN = cityById(to.id).name;
+  addLog(S.player, fromN+"から"+toN+"へ兵"+fmt(amount)+"を移動した。");
+  toast(toN+"へ兵"+fmt(amount)+"を移動");
+  beep(587,0.1,"triangle",0.05);
+  setTimeout(function(){ beep(880,0.12,"triangle",0.05); },110);
+  S.mode = "normal"; S.moveFrom = null; S.moveTo = null;
+  S.selected = to.id;
+  render();
+  scheduleAutoEndTurn();
+}
+
+function showBattleResult(res){
+  var fromN = cityById(res.fromId).name, toN = cityById(res.toId).name;
+  var attF = factionOf(res.attacker), defF = factionOf(res.defender);
+  var total = res.attPower + res.defPower;
+  var attPct = Math.round(res.attPower/total*100);
+  showSheet(
+    '<h2>'+fromN+' → '+toN+'</h2>'+
+    '<p class="sub">'+attF.lord+'軍'+(res.gen?"（"+res.gen.name+"）":"")+'　対　'+defF.lord+(res.defender==="neutral"?"":"軍")+'（'+res.defGen.name+'）</p>'+
+    '<div class="battle-bars">'+
+      '<div class="bb"><div class="bb-head"><span style="color:'+attF.color+'">攻める側</span><span>損害 '+fmt(res.attLoss)+'</span></div>'+
+      '<div class="track"><div class="fill" id="barAtt" style="width:6%;background:'+attF.color+'"></div></div></div>'+
+      '<div class="bb"><div class="bb-head"><span style="color:'+defF.color+'">守る側</span><span>損害 '+fmt(res.defLoss)+'</span></div>'+
+      '<div class="track"><div class="fill" id="barDef" style="width:6%;background:'+defF.color+'"></div></div></div>'+
+    '</div>'+
+    '<div class="result-big '+(res.attWin?"win":"")+'">'+(res.attWin?toN+" 陥落！":"撃退された…")+'</div>'+
+    '<div class="detail">'+res.notes.join("\n")+'</div>'+
+    '<button class="ok-btn" id="battleOk">つづける</button>'
+  );
+  requestAnimationFrame(function(){
+    setTimeout(function(){
+      var ba = $("barAtt"), bd = $("barDef");
+      if(ba) ba.style.width = attPct+"%";
+      if(bd) bd.style.width = (100-attPct)+"%";
+    }, 60);
+  });
+  if(res.attWin) setTimeout(chime, 500);
+  $("battleOk").onclick = function(){ hideSheet(); scheduleAutoEndTurn(500); };
+}
+
+function showSheet(html){
+  $("sheet").innerHTML = html;
+  $("overlay").classList.add("show");
+}
+function hideSheet(){ $("overlay").classList.remove("show"); }
+
+function renderRoads(){
+  document.querySelectorAll(".road-group").forEach(function(g){
+    var a = g.getAttribute("data-a"), b = g.getAttribute("data-b");
+    g.classList.remove("linked","attack-road","move-road","dim");
+    if(!S) return;
+    var cls = null, other = null;
+    if(S.mode==="attackTarget" && S.attackFrom){
+      other = a===S.attackFrom ? b : (b===S.attackFrom ? a : null);
+      if(other && S.cities[other].owner!==S.player) cls = "attack-road";
+    } else if(S.mode==="attackConfirm"){
+      if((a===S.attackFrom && b===S.attackTo) || (b===S.attackFrom && a===S.attackTo)) cls = "attack-road";
+    } else if(S.mode==="moveTarget" && S.moveFrom){
+      other = a===S.moveFrom ? b : (b===S.moveFrom ? a : null);
+      if(other && S.cities[other].owner===S.player) cls = "move-road";
+    } else if(S.mode==="moveConfirm"){
+      if((a===S.moveFrom && b===S.moveTo) || (b===S.moveFrom && a===S.moveTo)) cls = "move-road";
+    } else if(a===S.selected || b===S.selected){
+      cls = "linked";
+    }
+    g.classList.add(cls || "dim");
+  });
+}
+function renderNeighbors(sel, selDef){
+  var mine = sel.owner===S.player;
+  $("neighborList").innerHTML =
+    '<div class="n-lbl">つながっている都市（線の先＝隣）</div><div class="n-chips">'+
+    selDef.neighbors.map(function(nid){
+      var n = S.cities[nid], nd = cityById(nid);
+      var ownerLabel = n.owner==="neutral" ? "中立" : (n.owner===S.player ? "味方" : factionOf(n.owner).lord+"軍");
+      var label = mine ? (n.owner===S.player ? "移動先" : "攻め先") : ownerLabel;
+      return '<button class="n-chip" data-neighbor="'+nid+'"'+(S.mode!=="normal"?" disabled":"")+'>'+
+        '<i style="background:'+factionOf(n.owner).color+'"></i>'+nd.name+
+        '<span>兵'+fmt(n.troops)+'・'+label+'</span></button>';
+    }).join("")+'</div>';
+  $("neighborList").querySelectorAll("[data-neighbor]").forEach(function(b){
+    b.onclick = function(){
+      S.selected = b.getAttribute("data-neighbor");
+      beep(392,0.06,"sine",0.035);
+      render();
+    };
+  });
+}
+
+function render(){
+  if(!S) return;
+  var f = FACTIONS[S.player];
+  var year = 208 + Math.floor((S.turn-1)/12);
+  var month = ((S.turn-1)%12)+1;
+  $("whenText").textContent = year+"年"+month+"月";
+  $("turnText").textContent = "第"+Math.min(S.turn,MAX_TURN)+"ターン / "+MAX_TURN+" ・ "+f.lord+"軍";
+  $("goldText").textContent = fmt(S.gold[S.player]);
+  $("cityCountText").textContent = ownedCities(S.player).length;
+  $("cmdText").textContent = S.commands;
+  $("cmdPips").innerHTML = Array.from({length:S.commandTotal},function(_,i){ return i; }).map(function(i){
+    return '<i class="'+(i<S.commands?"":"off")+'"></i>';
+  }).join("");
+
+  // map cities
+  CITIES.forEach(function(c){
+    var city = S.cities[c.id];
+    var btn = $("city-"+c.id);
+    btn.style.background = "radial-gradient(circle at 35% 30%, "+shade(factionOf(city.owner).color,28)+", "+factionOf(city.owner).color+" 70%)";
+    btn.querySelector(".ctroops").textContent = fmt(city.troops)+"兵";
+    btn.classList.toggle("selected", S.selected===c.id && S.mode==="normal");
+    var targetable = S.mode==="attackTarget" && S.attackFrom &&
+      cityById(S.attackFrom).neighbors.indexOf(c.id)>=0 && city.owner!==S.player;
+    btn.classList.toggle("targetable", !!targetable);
+    var moveTargetable = S.mode==="moveTarget" && S.moveFrom &&
+      cityById(S.moveFrom).neighbors.indexOf(c.id)>=0 && city.owner===S.player;
+    btn.classList.toggle("move-targetable", !!moveTargetable);
+    var isNeighbor = S.mode==="normal" && S.selected!==c.id &&
+      cityById(S.selected).neighbors.indexOf(c.id)>=0;
+    btn.classList.toggle("neighbor", !!isNeighbor);
+    var isSource = (S.mode==="attackTarget" || S.mode==="attackConfirm") ? S.attackFrom===c.id
+      : (S.mode==="moveTarget" || S.mode==="moveConfirm") ? S.moveFrom===c.id : false;
+    btn.classList.toggle("source", !!isSource);
+    var confirmDest = S.mode==="attackConfirm" ? S.attackTo : S.mode==="moveConfirm" ? S.moveTo : null;
+    var dimmed = (S.mode==="attackTarget" && !targetable && !isSource) ||
+      (S.mode==="moveTarget" && !moveTargetable && !isSource) ||
+      ((S.mode==="attackConfirm" || S.mode==="moveConfirm") && !isSource && c.id!==confirmDest);
+    btn.classList.toggle("dimmed", !!dimmed);
+    var acted = city.owner===S.player && !!city.actedThisTurn;
+    btn.classList.toggle("acted", acted);
+    btn.classList.toggle("commands-done", city.owner===S.player && S.commands<=0 && !S.over);
+    var doneBadge = btn.querySelector(".done");
+    if(doneBadge) doneBadge.hidden = !acted;
+    btn.setAttribute("aria-label", c.name+"、"+factionOf(city.owner).lord+"、兵"+fmt(city.troops)+(isNeighbor?"、隣の都市":"")+(acted?"、今ターン命令済み":""));
+  });
+  ["cao","liu","sun","neutral"].forEach(function(fid){
+    var el = $("legend-"+fid);
+    if(el) el.textContent = ownedCities(fid).length+"都市";
+  });
+
+  renderRoads();
+
+  // banner
+  var banner = $("modeBanner");
+  if(S.mode==="attackTarget"){
+    banner.textContent = "攻める先を選んでください — 光っている都市をタップ（"+cityById(S.attackFrom).name+"をもう一度タップで中止）";
+    banner.classList.add("show");
+  } else if(S.mode==="moveTarget"){
+    banner.textContent = "移動先を選んでください — 青緑に光っている味方の都市をタップ（"+cityById(S.moveFrom).name+"をもう一度タップで中止）";
+    banner.classList.add("show");
+  } else if(S.commands<=0 && !S.over){
+    banner.textContent = "命令を使い切りました。自動でターン終了します…";
+    banner.classList.add("show");
+  } else {
+    banner.classList.remove("show");
+  }
+
+  // selected city card
+  var sel = S.cities[S.selected];
+  var selDef = cityById(S.selected);
+  $("selName").textContent = selDef.name + (isCapital(sel.id)?"（本拠）":"");
+  var ownerTag = $("selOwner");
+  ownerTag.textContent = sel.owner==="neutral" ? "中立" : factionOf(sel.owner).lord+"軍";
+  ownerTag.style.background = factionOf(sel.owner).color;
+  $("selTroops").textContent = fmt(sel.troops);
+  $("selTrain").textContent = sel.train;
+  $("selTrainBar").style.width = sel.train+"%";
+  $("selDev").textContent = "Lv"+sel.dev;
+  $("selIncome").textContent = "金"+incomeOf(sel);
+
+  var mine = sel.owner===S.player;
+  var canAct = mine && S.commands>0 && !S.over && S.mode==="normal";
+  $("recruitDesc").textContent = "金"+COST.recruit+" ・ 兵+"+fmt(f.recruit);
+  $("trainDesc").textContent = "金"+COST.train+" ・ 訓練度+"+f.trainGain;
+  $("btnRecruit").disabled = !(canAct && S.gold[S.player]>=COST.recruit && sel.troops<troopCap(sel));
+  $("btnTrain").disabled = !(canAct && S.gold[S.player]>=COST.train && sel.train<100);
+  $("btnDevelop").disabled = !(canAct && S.gold[S.player]>=f.devCost && sel.dev<5);
+  document.querySelector("#btnDevelop .d").textContent = "金"+f.devCost+" ・ 収入アップ";
+  var hasTarget = mine && selDef.neighbors.some(function(n){ return S.cities[n].owner!==S.player; });
+  $("btnAttack").disabled = !(canAct && hasTarget && sel.troops>=1500 && !sel.attackedThisTurn);
+  var hasAllyNeighbor = mine && selDef.neighbors.some(function(n){
+    return S.cities[n].owner===S.player && S.cities[n].troops<troopCap(S.cities[n]);
+  });
+  $("btnMove").disabled = !(canAct && hasAllyNeighbor && sel.troops>1000);
+  renderNeighbors(sel, selDef);
+  $("btnEndTurn").disabled = S.over || S.mode!=="normal";
+  $("btnEndTurn").classList.toggle("ready", S.commands<=0 && !S.over && S.mode==="normal");
+
+  var hint = "";
+  if(S.over) hint = "ゲーム終了。「もう一度あそぶ」か、君主を選び直してください。";
+  else if(!mine){
+    var adjMine = selDef.neighbors.filter(function(n){ return S.cities[n].owner===S.player; });
+    hint = adjMine.length
+      ? "敵（中立）の都市です。金色の道でつながった"+adjMine.map(function(n){return cityById(n).name;}).join("・")+"を選んで「攻める」から出陣できます。"
+      : "敵（中立）の都市です。まずは隣の都市まで領地を広げましょう。";
+  }
+  else if(sel.attackedThisTurn) hint = "この都市は今ターン出陣済みです。徴兵・訓練・開発・移動はできます。";
+  else if(!hasTarget) hint = hasAllyNeighbor
+      ? "周りはすべて味方の都市です。「移動」で兵を前線の都市へ集めるか、徴兵・訓練・開発で力を蓄えましょう。"
+      : "周りはすべて味方の都市です。徴兵・訓練・開発で力を蓄えましょう。";
+  else if(sel.troops<1500) hint = "兵が少なく出陣できません。まず徴兵しましょう。";
+  else if(sel.actedThisTurn) hint = "この都市は今ターン命令済みです（灰色＋「済」）。命令はあと"+S.commands+"回、同じ都市にもう一度出すこともできます。";
+  else hint = "命令はあと"+S.commands+"回。徴兵・訓練・開発・移動・攻める、から選んでください。金色に光る都市が隣です。";
+  $("selHint").textContent = hint;
+
+  // attack panel visibility
+  $("attackPanel").classList.toggle("show", S.mode==="attackConfirm");
+  $("movePanel").classList.toggle("show", S.mode==="moveConfirm");
+  $("cityCard").style.display = (S.mode==="attackConfirm" || S.mode==="moveConfirm") ? "none" : "";
+
+  // generals roster
+  $("genList").innerHTML = f.generals.map(function(g){
+    var used = !!S.usedGenerals[g.name];
+    return '<div class="gen-row'+(used?" used":"")+'">'+
+      '<span class="face" style="background:'+f.color+'">'+g.name.charAt(0)+'</span>'+
+      '<span class="who"><b>'+g.name+'</b><span>【'+g.skill+'】'+g.desc+'</span></span>'+
+      '<span class="pow">'+g.kind+' '+g.stat+(used?'<br><span class="used-tag">出陣済</span>':"")+'</span>'+
+    '</div>';
+  }).join("");
+
+  // log
+  $("logList").innerHTML = S.log.map(function(e){
+    return '<li><span class="dot" style="background:'+factionOf(e.fid).color+'"></span>'+
+      '<span class="turn-tag">'+e.turn+'月目</span><span>'+e.text+'</span></li>';
+  }).join("");
+}
+function shade(hex, amt){
+  var n = parseInt(hex.slice(1),16);
+  var r = clamp((n>>16)+amt,0,255), g = clamp(((n>>8)&255)+amt,0,255), b = clamp((n&255)+amt,0,255);
+  return "rgb("+r+","+g+","+b+")";
+}
+
+function scrollMapIntoView(){
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  var panel = document.getElementById("mapPanel");
+  var y = panel.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - 10;
+  window.scrollTo(0, Math.max(0, y));
+}
+
+/* ================= flow ================= */
+function startGame(playerId){
+  clearTimeout(autoEndTimer);
+  newGame(playerId);
+  $("startScreen").style.display = "none";
+  $("game").style.display = "block";
+  window.scrollTo(0,0);
+  drum();
+  toast(FACTIONS[playerId].lord+"軍、出陣！ まずは都市をタップ");
+  render();
+}
+function showStart(){
+  clearTimeout(autoEndTimer);
+  S = null;
+  $("game").style.display = "none";
+  $("startScreen").style.display = "";
+  window.scrollTo(0,0);
+}
+
+document.querySelectorAll(".diff-btn").forEach(function(b){
+  b.onclick = function(){
+    difficulty = b.getAttribute("data-diff");
+    document.querySelectorAll(".diff-btn").forEach(function(x){
+      x.setAttribute("aria-pressed", x===b ? "true" : "false");
+    });
+    beep(523,0.07,"sine",0.04);
+  };
+});
+$("btnRecruit").onclick = doRecruit;
+$("btnTrain").onclick = doTrain;
+$("btnDevelop").onclick = doDevelop;
+$("btnAttack").onclick = function(){
+  if(S.commands<=0) return;
+  S.mode = "attackTarget";
+  S.attackFrom = S.selected;
+  beep(330,0.1,"triangle",0.06);
+  render();
+  scrollMapIntoView();
+};
+$("btnMove").onclick = function(){
+  if(S.commands<=0) return;
+  S.mode = "moveTarget";
+  S.moveFrom = S.selected;
+  beep(494,0.1,"triangle",0.06);
+  render();
+  scrollMapIntoView();
+};
+$("btnCancelMove").onclick = cancelMove;
+$("btnGoMove").onclick = doMove;
+$("moveRange").addEventListener("input", updateMoveSummary);
+$("btnCancelAttack").onclick = cancelAttack;
+$("btnGo").onclick = doAttack;
+$("troopRange").addEventListener("input", updateForecast);
+$("btnEndTurn").onclick = endTurn;
+$("quitBtn").onclick = function(){
+  showSheet(
+    '<h2>君主を選び直す</h2><p class="sub">今のゲームはここで終わります。よろしいですか？</p>'+
+    '<button class="ok-btn" id="quitYes">選び直す</button>'+
+    '<button class="btn-ghost" id="quitNo" style="width:100%;margin-top:10px">ゲームに戻る</button>'
+  );
+  $("quitYes").onclick = function(){ hideSheet(); showStart(); };
+  $("quitNo").onclick = hideSheet;
+};
+$("soundBtn").onclick = function(){
+  soundOn = !soundOn;
+  this.textContent = soundOn ? "音 ON" : "音 OFF";
+  this.setAttribute("aria-pressed", soundOn ? "true" : "false");
+  if(soundOn) beep(880,0.1,"sine",0.05);
+};
+
+renderStart();
+buildMap();
+</script>
+</body>
+</html>
