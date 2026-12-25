@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>常磐線 小木津→いわき 時刻表</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;background:#F8F9FB;color:#0f172a;}
+header{background:#fff;border-bottom:1px solid #e2e8f0;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+h1{font-size:19px;margin:0}.print{background:#0072BC;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:15px}
+main{max-width:760px;margin:0 auto;padding:16px}
+.sub{color:#0072BC;font-weight:600;font-size:14px;display:flex;justify-content:space-between}
+.route{font-size:34px;font-weight:800;margin:6px 0}.route span{color:#0072BC}
+.meta{color:#475569;font-size:14px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;margin:16px 0}
+.next-head{display:flex;justify-content:space-between;color:#334155}.cd{color:#0072BC;font-weight:700}
+.big{font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;margin:10px 0}
+.big small{font-size:22px;color:#64748b}
+button{cursor:pointer;font-family:inherit}
+.seg{display:inline-flex;background:#eef2f7;border-radius:12px;padding:4px;gap:2px;margin:4px 6px 4px 0}
+.seg button{border:0;background:transparent;padding:8px 16px;border-radius:9px;font-size:15px}
+.seg button.on{background:#fff;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;border-bottom:1px solid #eef2f7;font-variant-numeric:tabular-nums}
+.row.past{opacity:.38}.dep{font-size:22px;font-weight:800}.arr{color:#475569}
+.badge{background:#EEF6FC;color:#005A96;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700}
+.badge.gray{background:#f1f5f9;color:#64748b}
+.star{border:0;background:none;font-size:20px;color:#cbd5e1}.star.on{color:#f59e0b}
+.matrix{display:grid;grid-template-columns:52px 1fr;gap:0;font-variant-numeric:tabular-nums}
+.matrix div{padding:8px 4px;border-bottom:1px solid #eef2f7}
+nav{position:sticky;top:57px;background:#fff;border-bottom:1px solid #e2e8f0;display:flex;z-index:5}
+nav button{flex:1;border:0;background:none;padding:12px 0 14px;font-size:13px;color:#64748b}
+nav button.on{color:#0072BC;font-weight:800;border-bottom:3px solid #0072BC}
+input[type=time]{font-size:16px;padding:6px;border:1px solid #cbd5e1;border-radius:8px}
+.note{font-size:12px;color:#64748b;line-height:1.7}
+.stops{line-height:2;font-variant-numeric:tabular-nums}
+@media print{nav,.print,.seg,input{display:none}body{padding:0;background:#fff}}
+</style></head><body>
+<header><h1>常磐線 時刻表</h1><button class="print" onclick="window.print()">印刷</button></header>
+<nav id="tabs">
+<button data-t="local" class="on">普通列車</button><button data-t="hitachi">特急ひたち</button><button data-t="guide">運賃・駅</button><button data-t="saved">マイ列車</button>
+</nav>
+<main>
+<div class="sub"><span>JR常磐線 下り・1番線発</span><span id="clock"></span></div>
+<div class="route">小木津 <span>→</span> いわき</div>
+<div class="meta">普通 52〜63分・57.0km・IC 1,034円（きっぷ1,040円）</div>
+<div id="tab-local">
+ <div class="card" id="nextCard"></div>
+ <div>
+  <span class="seg" id="daySeg"><button data-d="weekday">平日</button><button data-d="holiday">土休日</button></span>
+  <span class="seg" id="viewSeg"><button data-v="list" class="on">一覧</button><button data-v="matrix">時間別</button></span>
+  <span class="seg" id="filterSeg"><button data-f="all" class="on">すべて</button><button data-f="iwaki">いわき直通のみ</button></span>
+ </div>
+ <p class="note">平日・土休日とも発車時刻は同じです（一部列車で時刻変更の日があります）。時刻指定: <input type="time" id="spec"> <button id="specClear">現在時刻に戻す</button></p>
+ <div class="card" id="list"></div>
+ <div class="card" id="detail" style="display:none"></div>
+</div>
+<div id="tab-hitachi" style="display:none">
+ <div class="card"><b>特急ひたち（下り）</b><p class="note">小木津には停まりません。日立または高萩で乗り換え。小木津から特急を使う場合は、上り普通で日立まで行って乗り換える方法と、下り普通で高萩まで行って乗り換える方法（高萩停車は1・5・9・13・17・21・25号）があります。各号の下に、小木津発の接続（乗換5分以上）を表示しています。特急時刻はJR東日本公式時刻表で全15本照合済み（2026-12-25）。5号いわき着は土休日11:24、平日は11:26の場合があります。</p><div id="hitachiList"></div></div>
+</div>
+<div id="tab-guide" style="display:none">
+ <div class="card"><b>運賃・駅</b>
+ <p>小木津 → いわき 57.0km<br>IC 1,034円／きっぷ 1,040円（2026年3月14日改定後）</p>
+ <p class="stops">小木津 → 十王 → 高萩 → 南中郷 → 磯原 → 大津港 → 勿来 → 植田 → 泉 → 湯本 → 内郷 → いわき</p>
+ <p class="note">特急料金（事前購入・普通車指定席）：高萩→いわき 760円（50kmまで）、日立→いわき 1,020円（100kmまで）。車内購入は+260円。日立経由（折り返し）の運賃の扱いは要確認（ICでは区間ごとに計算される場合があります）。</p></div>
+</div>
+<div id="tab-saved" style="display:none"><div class="card"><b>マイ列車</b><div id="savedList"></div></div></div>
+<p class="note">時刻はJR東日本公式時刻表（JR時刻表2026年12月号）で照合済み（2026-12-25確認）。運転日により時刻が変わる列車があります。最新情報はJR東日本公式で確認してください。</p>
+</main>
+<script>
+const TRAINS=[["05:44", "いわき", "06:38"], ["06:26", "いわき", "07:24"], ["06:45", "いわき", "07:44"], ["07:08", "いわき", "08:11"], ["07:20", "高萩", null], ["07:42", "いわき", "08:35"], ["07:54", "原ノ町", "08:48"], ["08:01", "高萩", null], ["08:17", "いわき", "09:12"], ["08:42", "高萩", null], ["08:56", "いわき", "09:50"], ["09:25", "高萩", null], ["09:53", "広野", "10:47"], ["10:11", "高萩", null], ["10:49", "原ノ町", "11:43"], ["11:06", "高萩", null], ["11:44", "いわき", "12:39"], ["12:14", "高萩", null], ["12:44", "いわき", "13:44"], ["13:14", "高萩", null], ["13:44", "いわき", "14:37"], ["14:14", "高萩", null], ["14:44", "高萩", null], ["15:14", "いわき", "16:06"], ["15:46", "いわき", "16:38"], ["16:14", "原ノ町", "17:08"], ["16:47", "原ノ町", "17:40"], ["17:03", "高萩", null], ["17:37", "いわき", "18:30"], ["17:47", "高萩", null], ["18:12", "いわき", "19:07"], ["18:38", "高萩", null], ["18:50", "いわき", "19:45"], ["19:16", "原ノ町", "20:09"], ["19:41", "高萩", null], ["20:01", "いわき", "20:54"], ["20:50", "高萩", null], ["21:23", "いわき", "22:23"], ["22:01", "いわき", "22:54"], ["23:08", "大津港", null], ["00:12", "高萩", null]],HITACHI=[[1, "08:34", "08:45", "09:18"], [3, "09:41", null, "10:23"], [5, "10:40", "10:51", "11:24"], [7, "11:26", null, "12:07"], [9, "12:32", "12:42", "13:15"], [11, "13:27", null, "14:09"], [13, "14:29", "14:40", "15:13"], [15, "15:29", null, "16:13"], [17, "16:30", "16:40", "17:14"], [19, "17:30", null, "18:11"], [21, "18:31", "18:41", "19:15"], [23, "19:34", null, "20:15"], [25, "20:34", "20:44", "21:17"], [27, "21:32", null, "22:16"], [29, "22:35", null, "23:19"]];
+const UP=["05:01", "05:31", "06:13", "06:29", "06:53", "07:12", "07:25", "07:51", "08:06", "08:29", "08:38", "08:51", "09:12", "09:34", "09:53", "10:14", "10:37", "11:13", "11:42", "12:13", "12:42", "13:13", "13:42", "14:13", "14:42", "15:14", "15:43", "16:06", "16:36", "17:08", "17:30", "17:50", "18:14", "18:30", "18:50", "19:29", "20:07", "20:44", "21:42", "22:52"];
+const STOPS=["小木津","十王","高萩","南中郷","磯原","大津港","勿来","植田","泉","湯本","内郷","いわき"];
+const BASE=[0,4,10,15,20,26,31,35,41,47,51,55];
+let view="list",filter="all",spec=null;
+let saved=[];try{saved=JSON.parse(localStorage.getItem("joban_saved")||"[]")}catch(e){}
+const mins=s=>{const[h,m]=s.split(":").map(Number);return h*60+m+(h<3?1440:0)};
+function nowMin(){if(spec)return mins(spec);const d=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Tokyo"}));let m=d.getHours()*60+d.getMinutes();if(m<180)m+=1440;return m}
+function fmt(m){m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")}
+function cd(diff){if(diff<=0)return"まもなく発車";if(diff<60)return"あと "+diff+"分";return"あと "+Math.floor(diff/60)+"時間"+(diff%60?diff%60+"分":"")}
+function render(){
+ const now=nowMin();
+ const iwaki=TRAINS.filter(t=>t[2]);
+ const next=iwaki.find(t=>mins(t[0])>=now),after=iwaki.filter(t=>mins(t[0])>=now)[1];
+ document.getElementById("nextCard").innerHTML=next?
+  `<div class="next-head"><span>次のいわき直通</span><span class="cd">${cd(mins(next[0])-now)}</span></div>
+   <div class="big">${next[0]} <small>→</small> ${next[2]}</div>
+   <div class="meta">普通 ${next[1]}行・所要${mins(next[2])-mins(next[0])}分・1番線発</div>
+   ${after?`<div class="row"><span class="arr">その次</span><span><b>${after[0]}</b> → ${after[2]}（${mins(after[2])-mins(after[0])}分）</span></div>`:""}`
+  :`<b>本日のいわき直通は終了しました</b><div class="meta">始発 ${iwaki[0][0]} → ${iwaki[0][2]}</div>`;
+ let rows=TRAINS.filter(t=>filter==="all"||t[2]);
+ const rowHtml=t=>`<div class="row ${mins(t[0])<now?"past":""}">
+   <span><span class="dep">${t[0]}</span> <span class="badge ${t[2]?"":"gray"}">${t[1]}行</span></span>
+   <span class="arr">${t[2]?("→ "+t[2]+"（"+(mins(t[2])-mins(t[0]))+"分）"):""}</span>
+   <span><button onclick="detail('${t[0]}')">停車駅</button>
+   <button class="star ${saved.includes(t[0])?"on":""}" title="マイ列車に保存" aria-label="マイ列車に保存" onclick="toggleSave('${t[0]}')">${saved.includes(t[0])?"★":"☆"}</button></span></div>`;
+ if(view==="list"){document.getElementById("list").innerHTML=rows.map(rowHtml).join("")}
+ else{let h="";for(let hr=5;hr<=24;hr++){const ts=rows.filter(t=>Math.floor(mins(t[0])/60)===hr);if(ts.length)h+=`<div><b>${hr%24}時</b></div><div>${ts.map(t=>t[0].slice(3)+(t[1]==="いわき"?"":" "+t[1][0])).join("　")}</div>`}
+  document.getElementById("list").innerHTML=`<div class="matrix">${h}</div>`}
+ document.getElementById("savedList").innerHTML=saved.length?TRAINS.filter(t=>saved.includes(t[0])).map(rowHtml).join(""):'<p class="note">☆を押すとマイ列車に保存されます（★が保存済み）。</p>';
+}
+function detail(dep){const t=TRAINS.find(x=>x[0]===dep);const end=t[2]?11:(t[1]==="高萩"?2:5);
+ const dur=t[2]?mins(t[2])-mins(t[0]):(end===2?10:26);
+ let h=`<b>${dep} ${t[1]}行 停車駅</b><div class="stops">`;
+ for(let i=0;i<=end;i++){const off=i===end?dur:Math.round(BASE[i]/BASE[end]*dur);h+=`${fmt(mins(dep)+off)}　${STOPS[i]}<br>`}
+ h+=`</div><p class="note">途中駅の時刻は目安です。</p>`;
+ const d=document.getElementById("detail");d.innerHTML=h;d.style.display="block";d.scrollIntoView({behavior:"smooth"})}
+function toggleSave(dep){saved=saved.includes(dep)?saved.filter(s=>s!==dep):[...saved,dep];try{localStorage.setItem("joban_saved",JSON.stringify(saved))}catch(e){}render()}
+function connHitachi(h){const dep=mins(h[1]);const c=UP.filter(u=>mins(u)+5<=dep-5).pop();if(!c)return null;return{from:c,arr:fmt(mins(c)+5),margin:dep-(mins(c)+5),total:mins(h[3])-mins(c)}}
+function connTakahagi(h){if(!h[2])return null;const dep=mins(h[2]);const c=TRAINS.filter(t=>mins(t[0])+10<=dep-5).pop();if(!c)return null;return{from:c[0],arr:fmt(mins(c[0])+10),margin:dep-(mins(c[0])+10),total:mins(h[3])-mins(c[0])}}
+document.getElementById("hitachiList").innerHTML=HITACHI.map(h=>{const a=connHitachi(h),b=connTakahagi(h);
+ const line=(label,c,station,dep)=>c?`<div class="note" style="font-size:13px;color:#334155">${label}：小木津 <b>${c.from}発</b> → ${station} ${c.arr}着ごろ（乗換${c.margin}分）→ 特急 ${dep}発 → いわき <b>${h[3]}着</b>／小木津から${c.total}分</div>`:`<div class="note" style="font-size:13px">${label}：接続なし</div>`;
+ const best=a&&b?(a.total<b.total?"日立乗換の方が小木津発が遅くて済みます":b.total<a.total?"高萩乗換の方が小木津発が遅くて済みます":""):"";
+ return `<div style="padding:12px 4px;border-bottom:1px solid #eef2f7"><div class="row" style="border:0;padding:0"><span><b>ひたち${h[0]}号</b></span><span class="arr">日立 ${h[1]}発</span><span class="arr">${h[2]?("高萩 "+h[2]+"発"):"高萩 通過"}</span><span><b>いわき ${h[3]}着</b></span></div>${line("日立乗換（上り）",a,"日立",h[1])}${h[2]?line("高萩乗換（下り）",b,"高萩",h[2]):""}${best?`<div class="note" style="color:#0072BC;font-weight:700">${best}</div>`:""}</div>`}).join("");
+document.querySelectorAll("#viewSeg button").forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll("#viewSeg button").forEach(x=>x.classList.toggle("on",x===b));render()});
+document.querySelectorAll("#filterSeg button").forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll("#filterSeg button").forEach(x=>x.classList.toggle("on",x===b));render()});
+const dow=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Tokyo"})).getDay();
+document.querySelectorAll("#daySeg button").forEach(b=>{b.classList.toggle("on",(dow===0||dow===6)===(b.dataset.d==="holiday"));b.onclick=()=>document.querySelectorAll("#daySeg button").forEach(x=>x.classList.toggle("on",x===b))});
+document.getElementById("spec").onchange=e=>{spec=e.target.value||null;render()};
+document.getElementById("specClear").onclick=()=>{spec=null;document.getElementById("spec").value="";render()};
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));["local","hitachi","guide","saved"].forEach(t=>document.getElementById("tab-"+t).style.display=t===b.dataset.t?"block":"none")});
+function tick(){const d=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Tokyo"}));document.getElementById("clock").textContent="現在 "+fmt(d.getHours()*60+d.getMinutes());render()}
+tick();setInterval(tick,30000);
+</script></body></html>
