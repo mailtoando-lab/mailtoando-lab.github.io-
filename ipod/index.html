@@ -117,6 +117,18 @@
       .row.selected .a { color: #d7e8f8; }
       .row.selected .chev { color: #fff; }
       .row.add .t { font-weight: 600; }
+      .row .del {
+        flex: none; width: 36px; height: 36px;
+        border: none; border-radius: 50%;
+        background: transparent; color: #c4c4c4;
+        font-size: 15px; font-family: inherit; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .row .del:active { background: rgba(0,0,0,.08); color: #888; }
+      .row.selected .del { color: #cfe4f7; }
+      .row.selected .del:active { background: rgba(255,255,255,.25); color: #fff; }
+      .row.danger .t { color: #c00; font-weight: 600; }
+      .row.danger.selected .t { color: #fff; }
 
       /* ---------- Empty state ---------- */
       .empty {
@@ -146,6 +158,7 @@
         cursor: pointer;
       }
       .pickbtn:active { filter: brightness(.9); }
+      .pickbtn[hidden] { display: none; }
 
       /* ---------- Now playing ---------- */
       .np-main {
@@ -298,6 +311,14 @@
         line-height: 1.7;
         margin: 0;
       }
+      .storage {
+        font-size: 11.5px;
+        color: #5f5f5f;
+        text-align: center;
+        line-height: 1.6;
+        margin: -6px 0 0;
+        max-width: min(94vw, 560px);
+      }
       input[type="file"] { display: none; }
     </style>
   </head>
@@ -316,9 +337,9 @@
       <div class="view" id="viewEmpty">
         <div class="empty">
           <div class="note" aria-hidden="true">&#9835;</div>
-          <h1>曲がまだありません</h1>
-          <p>ファイルを選ぶと再生できます。<br />iCloud Drive の中の MP4 / m4a / mp3 も選べます。複数選択もできます。</p>
-          <button class="pickbtn" id="pickBtn" type="button">ファイルを選ぶ</button>
+          <h1 id="emptyTitle">曲を読み込んでいます</h1>
+          <p id="emptyText">少しお待ちください。</p>
+          <button class="pickbtn" id="pickBtn" type="button" hidden>ファイルを選ぶ</button>
         </div>
       </div>
 
@@ -376,7 +397,8 @@
         </div>
         <div class="center" data-zone="center"></div>
       </div>
-      <p class="hint">ホイールを回す：曲を選ぶ／再生中は早送り・巻き戻し<br />中央：決定　MENU：リスト　下：再生・一時停止</p>
+      <p class="hint">ホイールを回す：曲を選ぶ／再生中は早送り・巻き戻し<br />中央：決定　MENU：リスト　下：再生・一時停止　リストの✕：曲を削除</p>
+      <p class="storage" id="storageNote"></p>
     </div>
 
     <input type="file" id="fileInput" multiple accept="audio/*,video/mp4,video/quicktime,.mp3,.m4a,.mp4,.aac,.wav,.flac,.ogg,.opus,.mov" />
@@ -391,6 +413,9 @@
         var current = -1;         // playing track index
         var selected = 0;         // list selection (tracks.length = "add" row)
         var view = "empty";       // empty | list | playing
+        var pendingResume = null; // {id, time} restored playback position
+        var idbOk = true;         // false when IndexedDB is unavailable
+        var confirmAll = false;   // delete-all two-tap confirm
 
         /* ---------- clock & battery ---------- */
         function tickClock() {
@@ -466,12 +491,18 @@
               a.textContent = tr.artist;
               texts.appendChild(a);
             }
-            var chev = document.createElement("span");
-            chev.className = "chev";
-            chev.textContent = "›";
+            var del = document.createElement("button");
+            del.type = "button";
+            del.className = "del";
+            del.textContent = "✕";
+            del.setAttribute("aria-label", tr.title + "を削除");
+            del.addEventListener("click", function (e) {
+              e.stopPropagation();
+              deleteTrack(i);
+            });
             row.appendChild(icon);
             row.appendChild(texts);
-            row.appendChild(chev);
+            row.appendChild(del);
             row.addEventListener("click", function () {
               selected = i;
               playTrack(i);
@@ -498,6 +529,28 @@
           add.addEventListener("click", openPicker);
           list.appendChild(add);
 
+          if (tracks.length) {
+            var wipe = document.createElement("div");
+            wipe.className = "row danger" + (selected === tracks.length + 1 ? " selected" : "");
+            wipe.setAttribute("role", "option");
+            var wipeIcon = document.createElement("span");
+            wipeIcon.className = "nowicon";
+            var wipeTexts = document.createElement("div");
+            wipeTexts.className = "texts";
+            var wipeT = document.createElement("div");
+            wipeT.className = "t";
+            wipeT.textContent = confirmAll ? "本当にすべて削除？もう一度タップ" : "曲をすべて削除";
+            wipeTexts.appendChild(wipeT);
+            var wipeChev = document.createElement("span");
+            wipeChev.className = "chev";
+            wipeChev.textContent = "›";
+            wipe.appendChild(wipeIcon);
+            wipe.appendChild(wipeTexts);
+            wipe.appendChild(wipeChev);
+            wipe.addEventListener("click", deleteAllFlow);
+            list.appendChild(wipe);
+          }
+
           if (scroll) {
             var sel = list.children[selected];
             if (sel) sel.scrollIntoView({ block: "nearest" });
@@ -505,8 +558,9 @@
         }
 
         function moveSelection(delta) {
-          var max = tracks.length; // includes add row
+          var max = tracks.length + (tracks.length ? 1 : 0); // add row (+ delete-all row)
           selected = Math.max(0, Math.min(max, selected + delta));
+          if (selected !== tracks.length + 1) confirmAll = false;
           renderList(true);
           buzz();
         }
@@ -558,6 +612,7 @@
           }
           current = i;
           selected = i;
+          if (pendingResume && tracks[i].id !== pendingResume.id) pendingResume = null;
           media.style.opacity = "0";
           media.src = tracks[i].url;
           updateNowPlaying();
@@ -593,12 +648,18 @@
           playTrack(i);
         }
 
-        media.addEventListener("play", updatePlayStateIcon);
-        media.addEventListener("pause", updatePlayStateIcon);
+        media.addEventListener("play", function () { updatePlayStateIcon(); saveState(); });
+        media.addEventListener("pause", function () { updatePlayStateIcon(); saveState(); });
         media.addEventListener("loadedmetadata", function () {
           if (tracks[current]) tracks[current].duration = media.duration;
           $("timeTotal").textContent = fmt(media.duration);
           refreshArtworkVisibility();
+          if (pendingResume && tracks[current] && tracks[current].id === pendingResume.id) {
+            if (pendingResume.time > 5 && pendingResume.time < media.duration - 5) {
+              media.currentTime = pendingResume.time;
+            }
+            pendingResume = null;
+          }
         });
         media.addEventListener("ended", function () { nextTrack(true); });
         media.addEventListener("error", function () {
@@ -673,17 +734,35 @@
         function addFiles(fileList) {
           var files = Array.prototype.slice.call(fileList || []);
           if (!files.length) return;
+          var fresh = files.filter(function (f) {
+            return !tracks.some(function (tr) {
+              return tr.name === f.name && tr.size === f.size && tr.lastModified === (f.lastModified || 0);
+            });
+          });
+          if (!fresh.length) {
+            showMsg("選んだ曲はすでにリストに入っています");
+            return;
+          }
+          if (fresh.length < files.length) showMsg("すでに入っている曲は除いて追加しました");
           var firstNew = tracks.length;
-          files.forEach(function (f) {
-            tracks.push({
+          var added = fresh.map(function (f) {
+            var tr = {
+              id: null,
               file: f,
+              name: f.name,
+              size: f.size,
+              lastModified: f.lastModified || 0,
               url: URL.createObjectURL(f),
               title: baseTitle(f.name),
               artist: "",
               album: "",
+              artBlob: null,
               artUrl: null,
-              duration: 0
-            });
+              duration: 0,
+              metaDone: false
+            };
+            tracks.push(tr);
+            return tr;
           });
           if (current < 0) {
             playTrack(firstNew);
@@ -692,22 +771,37 @@
           } else {
             updateNowPlaying();
           }
+          updateStorageNote();
+          // Save to this device so the list survives closing the page.
+          var saveChain = Promise.resolve();
+          added.forEach(function (tr) {
+            saveChain = saveChain.then(function () { return saveTrack(tr); });
+          });
+          saveChain.then(function () {
+            updateStorageNote();
+            requestPersist();
+          });
           // Fill in title/artist/artwork from file metadata, one by one.
-          (function next(i) {
-            if (i >= tracks.length) return;
-            readMetadata(tracks[i].file).then(function (meta) {
-              if (meta) {
-                var tr = tracks[i];
+          (function next(k) {
+            if (k >= added.length) return;
+            var tr = added[k];
+            readMetadata(tr.file).then(function (meta) {
+              if (meta && !tr.deleted) {
                 if (meta.title) tr.title = meta.title;
                 if (meta.artist) tr.artist = meta.artist;
                 if (meta.album) tr.album = meta.album;
-                if (meta.artUrl) tr.artUrl = meta.artUrl;
-                if (i === current) updateNowPlaying();
-                if (view === "list") renderList(false);
+                if (meta.artBlob) {
+                  tr.artBlob = meta.artBlob;
+                  tr.artUrl = URL.createObjectURL(meta.artBlob);
+                }
               }
-              next(i + 1);
-            }).catch(function () { next(i + 1); });
-          })(firstNew);
+              tr.metaDone = true;
+              if (tracks[current] === tr) updateNowPlaying();
+              if (view === "list") renderList(false);
+              updateTrackRecord(tr);
+              next(k + 1);
+            }).catch(function () { next(k + 1); });
+          })(0);
         }
 
         fileInput.addEventListener("change", function () {
@@ -777,7 +871,7 @@
                 p += 1;
               }
               if (p < frame.length) {
-                meta.artUrl = URL.createObjectURL(new Blob([frame.subarray(p)], { type: mime }));
+                meta.artBlob = new Blob([frame.subarray(p)], { type: mime });
               }
             }
             off = start + fsize;
@@ -852,7 +946,7 @@
                             else if (item.type === "\xa9alb") meta.album = clean(decodeText(payload, 3));
                             else if (item.type === "covr" && payload.length) {
                               var mime = dataType === 14 ? "image/png" : "image/jpeg";
-                              meta.artUrl = URL.createObjectURL(new Blob([payload], { type: mime }));
+                              meta.artBlob = new Blob([payload], { type: mime });
                             }
                           });
                         });
@@ -876,6 +970,277 @@
             return slice.arrayBuffer().then(parseId3);
           }
           return Promise.resolve(null);
+        }
+
+        /* ---------- on-device library (IndexedDB) ---------- */
+        var dbPromise = null;
+        function openDb() {
+          if (dbPromise) return dbPromise;
+          dbPromise = new Promise(function (resolve, reject) {
+            if (!window.indexedDB) { reject(new Error("no indexedDB")); return; }
+            var req = indexedDB.open("ipod-player", 1);
+            req.onupgradeneeded = function () {
+              var db = req.result;
+              if (!db.objectStoreNames.contains("tracks")) {
+                db.createObjectStore("tracks", { keyPath: "id", autoIncrement: true });
+              }
+              if (!db.objectStoreNames.contains("meta")) {
+                db.createObjectStore("meta", { keyPath: "key" });
+              }
+            };
+            req.onsuccess = function () { resolve(req.result); };
+            req.onerror = function () { reject(req.error); };
+            req.onblocked = function () { reject(new Error("blocked")); };
+          });
+          return dbPromise;
+        }
+
+        function idb(store, mode, run) {
+          return openDb().then(function (db) {
+            return new Promise(function (resolve, reject) {
+              var tx = db.transaction(store, mode);
+              var req = run(tx.objectStore(store));
+              tx.oncomplete = function () { resolve(req ? req.result : undefined); };
+              tx.onerror = function () { reject(tx.error); };
+              tx.onabort = function () { reject(tx.error); };
+            });
+          });
+        }
+
+        function trackRecord(tr) {
+          var rec = {
+            name: tr.name,
+            size: tr.size,
+            lastModified: tr.lastModified,
+            blob: tr.file,
+            title: tr.title,
+            artist: tr.artist,
+            album: tr.album,
+            artBlob: tr.artBlob || null,
+            metaDone: !!tr.metaDone
+          };
+          if (tr.id != null) rec.id = tr.id;
+          return rec;
+        }
+
+        function saveTrack(tr) {
+          if (!idbOk) return Promise.resolve();
+          return idb("tracks", "readwrite", function (s) { return s.put(trackRecord(tr)); })
+            .then(function (id) {
+              tr.id = id;
+              if (tr.deleted) {
+                return idb("tracks", "readwrite", function (s) { return s.delete(id); });
+              }
+              if (tr.metaDone) updateTrackRecord(tr);
+              saveState();
+            })
+            .catch(function () {
+              showMsg("保存容量が足りないため、この曲は次回残りません");
+            });
+        }
+
+        function updateTrackRecord(tr) {
+          if (!idbOk || tr.id == null || tr.deleted) return;
+          idb("tracks", "readwrite", function (s) { return s.put(trackRecord(tr)); })
+            .catch(function () {});
+        }
+
+        function saveState() {
+          if (!idbOk || current < 0 || !tracks[current] || tracks[current].id == null || !media.src) return;
+          var rec = { key: "state", lastId: tracks[current].id, position: media.currentTime || 0 };
+          idb("meta", "readwrite", function (s) { return s.put(rec); }).catch(function () {});
+        }
+        setInterval(function () { if (!media.paused) saveState(); }, 5000);
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "hidden") saveState();
+        });
+        window.addEventListener("pagehide", saveState);
+
+        function requestPersist() {
+          if (navigator.storage && navigator.storage.persist) {
+            navigator.storage.persist().catch(function () {});
+          }
+        }
+
+        function fmtSize(bytes) {
+          if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + " GB";
+          if (bytes >= 1048576) return Math.round(bytes / 1048576) + " MB";
+          return Math.max(1, Math.round(bytes / 1024)) + " KB";
+        }
+
+        function updateStorageNote() {
+          var el = $("storageNote");
+          if (!idbOk) {
+            el.textContent = "この環境では曲を保存できないため、閉じるとリストは消えます。";
+            return;
+          }
+          if (!tracks.length) {
+            el.textContent = "選んだ曲はこの端末に保存され、次回から自動で表示されます。";
+            return;
+          }
+          var total = 0;
+          tracks.forEach(function (tr) { total += tr.size || 0; });
+          var base = "曲はこの端末に保存されています（" + tracks.length + "曲・約" + fmtSize(total) +
+            "）。次回も自動で表示されます。";
+          el.textContent = base;
+          if (navigator.storage && navigator.storage.estimate) {
+            navigator.storage.estimate().then(function (est) {
+              if (est && est.quota) {
+                el.textContent = base + "保存容量の使用率は約" +
+                  Math.round((est.usage || 0) / est.quota * 100) + "%です。";
+              }
+            }).catch(function () {});
+          }
+        }
+
+        function deleteTrack(i) {
+          var tr = tracks[i];
+          if (!tr) return;
+          tr.deleted = true;
+          if (tr.id != null && idbOk) {
+            idb("tracks", "readwrite", function (s) { return s.delete(tr.id); })
+              .catch(function () {});
+          }
+          URL.revokeObjectURL(tr.url);
+          if (tr.artUrl) URL.revokeObjectURL(tr.artUrl);
+          var wasCurrent = i === current;
+          tracks.splice(i, 1);
+          if (wasCurrent) {
+            media.pause();
+            media.removeAttribute("src");
+            media.load();
+            current = -1;
+            updatePlayStateIcon();
+          } else if (i < current) {
+            current--;
+          }
+          if (selected > tracks.length) selected = tracks.length;
+          confirmAll = false;
+          if (!tracks.length) {
+            selected = 0;
+            showEmptyReady();
+            showView("empty");
+          } else if (view === "list") {
+            renderList(false);
+          } else {
+            updateNowPlaying();
+          }
+          updateStorageNote();
+          showMsg("「" + tr.title + "」を削除しました");
+        }
+
+        function deleteAllFlow() {
+          if (!tracks.length) return;
+          if (!confirmAll) {
+            confirmAll = true;
+            selected = tracks.length + 1;
+            renderList(false);
+            showMsg("もう一度タップすると、保存した曲をすべて削除します");
+            return;
+          }
+          confirmAll = false;
+          tracks.forEach(function (tr) {
+            tr.deleted = true;
+            URL.revokeObjectURL(tr.url);
+            if (tr.artUrl) URL.revokeObjectURL(tr.artUrl);
+          });
+          tracks = [];
+          media.pause();
+          media.removeAttribute("src");
+          media.load();
+          current = -1;
+          selected = 0;
+          pendingResume = null;
+          updatePlayStateIcon();
+          if (idbOk) {
+            idb("tracks", "readwrite", function (s) { return s.clear(); }).catch(function () {});
+            idb("meta", "readwrite", function (s) { return s.clear(); }).catch(function () {});
+          }
+          showEmptyReady();
+          showView("empty");
+          updateStorageNote();
+          showMsg("保存した曲をすべて削除しました");
+        }
+
+        function showEmptyReady() {
+          $("emptyTitle").textContent = "曲がまだありません";
+          $("emptyText").innerHTML = "ファイルを選ぶと再生できます。<br />" +
+            "iCloud Drive の中の MP4 / m4a / mp3 も選べます。複数選択もできます。<br />" +
+            "選んだ曲はこの端末に保存され、次回から自動で表示されます。";
+          $("pickBtn").hidden = false;
+        }
+
+        function restoreLibrary() {
+          idb("tracks", "readonly", function (s) { return s.getAll(); })
+            .then(function (records) {
+              records = (records || []).sort(function (a, b) { return a.id - b.id; });
+              tracks = records.map(function (rec) {
+                return {
+                  id: rec.id,
+                  file: rec.blob,
+                  name: rec.name,
+                  size: rec.size || (rec.blob && rec.blob.size) || 0,
+                  lastModified: rec.lastModified || 0,
+                  url: URL.createObjectURL(rec.blob),
+                  title: rec.title || baseTitle(rec.name || ""),
+                  artist: rec.artist || "",
+                  album: rec.album || "",
+                  artBlob: rec.artBlob || null,
+                  artUrl: rec.artBlob ? URL.createObjectURL(rec.artBlob) : null,
+                  duration: 0,
+                  metaDone: !!rec.metaDone
+                };
+              });
+              return idb("meta", "readonly", function (s) { return s.get("state"); })
+                .catch(function () { return null; });
+            })
+            .then(function (state) {
+              if (state && state.lastId != null) {
+                for (var i = 0; i < tracks.length; i++) {
+                  if (tracks[i].id === state.lastId) {
+                    selected = i;
+                    if (state.position > 5) {
+                      pendingResume = { id: state.lastId, time: state.position };
+                    }
+                    break;
+                  }
+                }
+              }
+              if (tracks.length) {
+                showView("list");
+              } else {
+                showEmptyReady();
+                showView("empty");
+              }
+              updateStorageNote();
+              // Fill metadata for any track saved before parsing finished.
+              var queue = tracks.filter(function (tr) { return !tr.metaDone; });
+              (function next(k) {
+                if (k >= queue.length) return;
+                var tr = queue[k];
+                readMetadata(tr.file).then(function (meta) {
+                  if (meta && !tr.deleted) {
+                    if (meta.title) tr.title = meta.title;
+                    if (meta.artist) tr.artist = meta.artist;
+                    if (meta.album) tr.album = meta.album;
+                    if (meta.artBlob) {
+                      tr.artBlob = meta.artBlob;
+                      tr.artUrl = URL.createObjectURL(meta.artBlob);
+                    }
+                  }
+                  tr.metaDone = true;
+                  if (view === "list") renderList(false);
+                  updateTrackRecord(tr);
+                  next(k + 1);
+                }).catch(function () { next(k + 1); });
+              })(0);
+            })
+            .catch(function () {
+              idbOk = false;
+              showEmptyReady();
+              showView("empty");
+              updateStorageNote();
+            });
         }
 
         /* ---------- click wheel ---------- */
@@ -910,7 +1275,8 @@
           } else if (zone === "center") {
             if (view === "empty") openPicker();
             else if (view === "list") {
-              if (selected >= tracks.length) openPicker();
+              if (selected === tracks.length) openPicker();
+              else if (selected > tracks.length) deleteAllFlow();
               else playTrack(selected);
             } else togglePlay();
           }
@@ -999,6 +1365,7 @@
 
         showView("empty");
         updatePlayStateIcon();
+        restoreLibrary();
       })();
     </script>
   </body>
