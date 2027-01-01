@@ -1,0 +1,1642 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>オセロ</title>
+<meta name="description" content="ブラウザで遊べるオセロ。CPU対戦・2人対戦・部屋コードや招待リンクでのオンライン対戦。ログイン不要。" />
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #101613;
+    --surface: #1a211c;
+    --surface-2: #232c25;
+    --text: #f2f0e9;
+    --dim: #a8b3a6;
+    --border: #334036;
+    --accent: #d9a441;
+    --on-accent: #241a05;
+    --felt: #0e6b3c;
+    --felt-dark: #0a552f;
+    --frame: #3b2a1a;
+    --danger: #8c2f22;
+    --error: #f08a7a;
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; cursor: pointer; min-height: 2.25rem; }
+  button:disabled { cursor: default; }
+  .app {
+    max-width: 36rem;
+    margin: 0 auto;
+    padding: 0 0.75rem;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  /* mode tabs */
+  .tabs { display: flex; gap: 0.25rem; padding-top: 0.5rem; }
+  .tabs button {
+    flex: 1; border-radius: 999px; padding: 0.5rem 0.25rem;
+    font-size: 0.875rem; font-weight: 600;
+    background: var(--surface); color: var(--dim);
+  }
+  .tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+  /* contextual settings */
+  .settings { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; padding-top: 0.5rem; min-height: 2.5rem; }
+  .pill {
+    border-radius: 999px; padding: 0.375rem 0.625rem; font-size: 0.875rem;
+    background: var(--surface); color: var(--dim);
+    display: inline-flex; align-items: center; gap: 0.375rem;
+  }
+  .pill[aria-pressed="true"] { background: var(--felt); color: #fff; }
+  .settings-note { font-size: 0.875rem; color: var(--dim); margin: 0; }
+  .room-bar { display: flex; align-items: center; gap: 0.5rem; width: 100%; }
+  .room-bar .label { font-size: 0.875rem; color: var(--dim); white-space: nowrap; }
+  .room-bar .code { font-size: 1.125rem; font-weight: 700; letter-spacing: 0.15em; }
+  .room-bar .seat { margin-left: auto; font-size: 0.875rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-btn {
+    border-radius: 999px; padding: 0.25rem 0.75rem; font-size: 0.875rem;
+    background: var(--surface-2); color: var(--text); white-space: nowrap;
+  }
+  .mini-disc {
+    display: inline-block; width: 1.25rem; height: 1.25rem; flex-shrink: 0;
+    border-radius: 999px; box-shadow: 0 1px 3px rgba(0,0,0,0.6);
+  }
+  .mini-disc.black { background: radial-gradient(circle at 35% 30%, #4a4a4a, #141414 65%); }
+  .mini-disc.white { background: radial-gradient(circle at 35% 30%, #ffffff, #cfd2cc 70%); }
+  /* score bar */
+  .scorebar { display: flex; gap: 0.5rem; padding-top: 0.75rem; }
+  .score {
+    flex: 1; display: flex; align-items: center; gap: 0.5rem;
+    border-radius: 0.75rem; padding: 0.5rem 0.75rem; background: var(--surface);
+    outline: 2px solid transparent; min-width: 0;
+  }
+  .score.active { outline-color: var(--accent); }
+  .score .name { flex: 1; min-width: 0; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .score .count { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .status { padding-top: 0.5rem; margin: 0; text-align: center; font-size: 1rem; font-weight: 600; }
+  .notice {
+    height: 1.25rem; margin: 0; text-align: center; font-size: 0.875rem;
+    color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  /* board area */
+  .board-area { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; width: 100%; }
+  .board-wrap { position: relative; }
+  .board-frame {
+    border-radius: 0.75rem; padding: 0.5rem;
+    background: linear-gradient(145deg, #4a3520, var(--frame) 60%, #2c1f12);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+  }
+  @media (min-width: 640px) { .board-frame { padding: 0.75rem; } }
+  .coords-top {
+    display: grid; grid-template-columns: 1rem repeat(8, 1fr);
+    align-items: center; text-align: center; font-size: 10px; color: #c9b18c;
+  }
+  .coords-top span { padding-bottom: 0.25rem; }
+  .board-row { display: flex; }
+  .coords-left {
+    display: grid; width: 1rem; grid-template-rows: repeat(8, 1fr);
+    align-items: center; text-align: center; font-size: 10px; color: #c9b18c;
+  }
+  .grid {
+    flex: 1; display: grid; grid-template-columns: repeat(8, 1fr);
+    gap: 2px; border-radius: 0.375rem; padding: 2px; background: var(--felt-dark);
+  }
+  .cell {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 3px;
+    background: radial-gradient(circle at 50% 40%, #128049, var(--felt) 75%);
+    cursor: default;
+  }
+  .cell.legal { cursor: pointer; }
+  .hint {
+    border-radius: 999px; width: 26%; height: 26%;
+    background: rgba(0,0,0,0.32); transition: width 0.12s, height 0.12s;
+    pointer-events: none;
+  }
+  .cell.hover .hint { width: 62%; height: 62%; }
+  .cell.hover .hint.for-black { background: rgba(20,20,20,0.55); }
+  .cell.hover .hint.for-white { background: rgba(255,255,255,0.65); }
+  .last-dot {
+    position: absolute; width: 18%; height: 18%; border-radius: 999px;
+    background: var(--accent); box-shadow: 0 0 0 2px rgba(0,0,0,0.35);
+    pointer-events: none;
+  }
+  .preview-ring {
+    position: absolute; inset: 6%; border-radius: 999px;
+    border: 2px dashed var(--accent); pointer-events: none;
+  }
+  /* discs */
+  .disc { position: relative; width: 82%; height: 82%; perspective: 300px; pointer-events: none; }
+  .disc-inner {
+    position: absolute; inset: 0; transform-style: preserve-3d;
+    transition: transform 0.45s ease;
+  }
+  .disc-face {
+    position: absolute; inset: 0; border-radius: 999px;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    box-shadow: inset 0 -3px 6px rgba(0,0,0,0.45), inset 0 2px 3px rgba(255,255,255,0.25), 0 2px 4px rgba(0,0,0,0.5);
+  }
+  .disc-face.black { background: radial-gradient(circle at 35% 30%, #4a4a4a, #141414 65%); }
+  .disc-face.white { background: radial-gradient(circle at 35% 30%, #ffffff, #cfd2cc 70%); transform: rotateY(180deg); }
+  .disc.placed { animation: disc-place 0.28s ease; }
+  @keyframes disc-place { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+  /* overlays on the board */
+  .overlay {
+    position: absolute; inset: 0; border-radius: 0.75rem;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 0.75rem; padding: 0 1rem; text-align: center;
+    background: rgba(0,0,0,0.6);
+  }
+  .overlay .big { font-size: 2.25rem; font-weight: 700; margin: 0; }
+  .overlay .code-big { font-size: 2.25rem; font-weight: 700; letter-spacing: 0.3em; margin: 0; }
+  .overlay p { margin: 0; }
+  .overlay .sub { font-size: 0.875rem; color: var(--dim); }
+  .overlay .result { color: var(--accent); }
+  .overlay .score-line { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+  .primary-btn {
+    border-radius: 999px; padding: 0.625rem 1.5rem; font-weight: 600;
+    background: var(--accent); color: var(--on-accent);
+  }
+  .primary-btn:disabled { opacity: 0.5; }
+  .waiting-dots::after { content: ""; animation: waiting-dots 1.4s steps(4) infinite; }
+  @keyframes waiting-dots {
+    0% { content: ""; } 25% { content: "・"; }
+    50% { content: "・・"; } 75% { content: "・・・"; }
+  }
+  /* lobby */
+  .lobby {
+    width: 100%; max-width: 24rem; border-radius: 1rem; padding: 1.25rem;
+    background: var(--surface);
+  }
+  .lobby label { font-size: 0.875rem; color: var(--dim); display: block; }
+  .lobby input {
+    width: 100%; margin-top: 0.25rem; border: 0; border-radius: 0.5rem;
+    padding: 0.625rem 0.75rem; background: var(--surface-2); color: var(--text);
+    min-height: 2.75rem;
+  }
+  .lobby .create {
+    margin-top: 1rem; width: 100%; border-radius: 999px; padding: 0.75rem;
+    font-weight: 600; background: var(--accent); color: var(--on-accent);
+  }
+  .lobby .create:disabled, .lobby .join:disabled { opacity: 0.5; }
+  .divider { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; font-size: 0.75rem; color: var(--dim); }
+  .divider span.line { flex: 1; height: 1px; background: var(--border); }
+  .join-row { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
+  .join-row input {
+    flex: 1; min-width: 0; margin-top: 0; font-size: 1.125rem; font-weight: 700;
+    letter-spacing: 0.25em; text-transform: uppercase;
+  }
+  .lobby .join {
+    border-radius: 999px; padding: 0 1.25rem; font-weight: 600;
+    background: var(--felt); color: #fff;
+  }
+  .lobby .error { margin-top: 0.75rem; font-size: 0.875rem; color: var(--error); }
+  .lobby .howto { margin-top: 1rem; font-size: 0.8125rem; line-height: 1.6; color: var(--dim); }
+  /* move list + controls */
+  .movelist {
+    height: 1.25rem; margin: 0; overflow: hidden; text-align: right;
+    font-size: 0.75rem; white-space: nowrap; text-overflow: ellipsis;
+    color: var(--dim); direction: rtl;
+  }
+  .movelist span { direction: ltr; unicode-bidi: embed; }
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem;
+    padding-bottom: 0.75rem;
+  }
+  .ctl {
+    border-radius: 999px; padding: 0.5rem 0.625rem; font-size: 0.875rem;
+    font-weight: 600; background: var(--surface-2); color: var(--text);
+  }
+  .ctl:disabled { opacity: 0.4; }
+  .ctl.armed { background: var(--danger); color: #fff; }
+  .ctl.toggle { font-weight: 400; background: var(--surface); color: var(--dim); }
+  .ctl.toggle[aria-pressed="true"] { background: var(--felt); color: #fff; }
+  .controls .spacer { flex: 1; }
+  /* records sheet */
+  .sheet-backdrop {
+    position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,0.6);
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  @media (min-width: 640px) { .sheet-backdrop { align-items: center; } }
+  .sheet {
+    width: 100%; max-width: 28rem; max-height: 85dvh; overflow-y: auto;
+    border-radius: 1rem 1rem 0 0; padding: 1.25rem;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    background: var(--surface);
+  }
+  @media (min-width: 640px) { .sheet { border-radius: 1rem; } }
+  .sheet-head { display: flex; align-items: center; }
+  .sheet-head h2 { flex: 1; font-size: 1.125rem; margin: 0; }
+  .sheet dl { margin: 0.75rem 0 0; }
+  .sheet .row { display: flex; justify-content: space-between; padding: 0.1875rem 0; font-size: 0.9375rem; }
+  .sheet .row.sub { padding-left: 1rem; color: var(--dim); }
+  .sheet dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .sheet dd.strong { font-weight: 600; }
+  .sheet h3 { margin: 1.25rem 0 0.5rem; font-size: 0.875rem; color: var(--dim); }
+  .sheet ul { list-style: none; margin: 0; padding: 0; }
+  .sheet li {
+    display: flex; align-items: baseline; gap: 0.5rem; padding: 0.5rem 0;
+    font-size: 0.875rem; border-top: 1px solid var(--border);
+  }
+  .sheet li .when { flex-shrink: 0; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .sheet li .kind { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sheet li .sc { font-variant-numeric: tabular-nums; }
+  .sheet li .res { flex-shrink: 0; font-weight: 600; }
+  .sheet .empty { font-size: 0.875rem; color: var(--dim); }
+  .sheet .clear { margin-top: 1.25rem; border-radius: 999px; padding: 0.5rem 1rem; font-size: 0.875rem; background: var(--surface-2); color: var(--dim); }
+  .sheet .clear.armed { background: var(--danger); color: #fff; }
+  .hidden { display: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .disc-inner { transition: none; }
+    .disc.placed, .waiting-dots::after { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="tabs" role="tablist" aria-label="対戦モード">
+    <button type="button" role="tab" data-mode="cpu">CPU対戦</button>
+    <button type="button" role="tab" data-mode="versus">2人対戦</button>
+    <button type="button" role="tab" data-mode="online">オンライン対戦</button>
+  </div>
+
+  <div class="settings" id="settings"></div>
+
+  <div class="scorebar" id="scorebar">
+    <div class="score" id="score-black">
+      <span class="mini-disc black" aria-hidden="true"></span>
+      <span class="name" id="name-black">黒</span>
+      <span class="count" id="count-black">2</span>
+    </div>
+    <div class="score" id="score-white">
+      <span class="mini-disc white" aria-hidden="true"></span>
+      <span class="name" id="name-white">白</span>
+      <span class="count" id="count-white">2</span>
+    </div>
+  </div>
+
+  <p class="status" id="status" role="status"></p>
+  <p class="notice" id="notice"></p>
+
+  <div class="board-area" id="board-area">
+    <div class="board-wrap hidden" id="board-wrap">
+      <div class="board-frame">
+        <div class="coords-top" aria-hidden="true">
+          <span></span><span>a</span><span>b</span><span>c</span><span>d</span>
+          <span>e</span><span>f</span><span>g</span><span>h</span>
+        </div>
+        <div class="board-row">
+          <div class="coords-left" aria-hidden="true">
+            <span>1</span><span>2</span><span>3</span><span>4</span>
+            <span>5</span><span>6</span><span>7</span><span>8</span>
+          </div>
+          <div class="grid" id="grid"></div>
+        </div>
+      </div>
+      <div class="overlay hidden" id="overlay"></div>
+    </div>
+
+    <div class="lobby hidden" id="lobby">
+      <label for="player-name">名前（任意・相手に表示されます）</label>
+      <input id="player-name" maxlength="12" placeholder="例：あべ" autocomplete="off" />
+      <button type="button" class="create" id="btn-create">部屋を作る（先手・黒）</button>
+      <div class="divider"><span class="line"></span>または<span class="line"></span></div>
+      <label for="room-code">部屋コード</label>
+      <div class="join-row">
+        <input id="room-code" maxlength="12" placeholder="ABC123" autocomplete="off"
+               autocapitalize="characters" autocorrect="off" spellcheck="false" />
+        <button type="button" class="join" id="btn-join">入室する</button>
+      </div>
+      <p class="error hidden" id="lobby-error" role="alert"></p>
+      <p class="howto">
+        部屋を作ると部屋コードと招待リンクが出ます。相手に送って、このページを開いてもらえば対戦できます。ログインや登録は要りません。
+      </p>
+    </div>
+  </div>
+
+  <p class="movelist" aria-label="棋譜"><span id="movelist"></span></p>
+
+  <div class="controls" id="controls"></div>
+</div>
+
+<div class="sheet-backdrop hidden" id="records-backdrop">
+  <div class="sheet" role="dialog" aria-label="戦績">
+    <div class="sheet-head">
+      <h2>戦績</h2>
+      <button type="button" class="mini-btn" id="records-close" aria-label="戦績を閉じる">閉じる</button>
+    </div>
+    <div id="records-body"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+<script>
+"use strict";
+/* ================= engine =================
+   Board is 64 cells, row-major. 0 = empty, 1 = black, -1 = white. */
+var DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+var RAYS = (function () {
+  var all = [];
+  for (var pos = 0; pos < 64; pos++) {
+    var r = Math.floor(pos / 8), c = pos % 8, perDir = [];
+    for (var d = 0; d < 8; d++) {
+      var ray = [], nr = r + DIRS[d][0], nc = c + DIRS[d][1];
+      while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+        ray.push(nr * 8 + nc); nr += DIRS[d][0]; nc += DIRS[d][1];
+      }
+      perDir.push(ray);
+    }
+    all.push(perDir);
+  }
+  return all;
+})();
+var NEIGHBORS = (function () {
+  var all = [];
+  for (var pos = 0; pos < 64; pos++) {
+    var r = Math.floor(pos / 8), c = pos % 8, ns = [];
+    for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+      if (!dr && !dc) continue;
+      var nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) ns.push(nr * 8 + nc);
+    }
+    all.push(ns);
+  }
+  return all;
+})();
+
+function initialBoard() {
+  var b = new Array(64).fill(0);
+  b[27] = -1; b[28] = 1; b[35] = 1; b[36] = -1;
+  return b;
+}
+function legalMoves(board, color) {
+  var moves = [];
+  for (var pos = 0; pos < 64; pos++) {
+    if (board[pos] !== 0) continue;
+    var nb = NEIGHBORS[pos], touches = false;
+    for (var i = 0; i < nb.length; i++) if (board[nb[i]] === -color) { touches = true; break; }
+    if (!touches) continue;
+    var flips = [], rays = RAYS[pos];
+    for (var d = 0; d < 8; d++) {
+      var ray = rays[d], run = 0;
+      for (var j = 0; j < ray.length; j++) {
+        var v = board[ray[j]];
+        if (v === -color) run++;
+        else if (v === color) { for (var k = 0; k < run; k++) flips.push(ray[k]); break; }
+        else break;
+      }
+    }
+    if (flips.length) moves.push({ pos: pos, flips: flips });
+  }
+  return moves;
+}
+function applyMove(board, move, color) {
+  var next = board.slice();
+  next[move.pos] = color;
+  for (var i = 0; i < move.flips.length; i++) next[move.flips[i]] = color;
+  return next;
+}
+function counts(board) {
+  var black = 0, white = 0;
+  for (var i = 0; i < 64; i++) {
+    if (board[i] === 1) black++; else if (board[i] === -1) white++;
+  }
+  return { black: black, white: white, empty: 64 - black - white };
+}
+function notation(pos) { return "abcdefgh"[pos % 8] + (Math.floor(pos / 8) + 1); }
+
+var WEIGHTS = [
+  120,-20,20,5,5,20,-20,120, -20,-40,-5,-5,-5,-5,-40,-20,
+  20,-5,15,3,3,15,-5,20, 5,-5,3,3,3,3,-5,5,
+  5,-5,3,3,3,3,-5,5, 20,-5,15,3,3,15,-5,20,
+  -20,-40,-5,-5,-5,-5,-40,-20, 120,-20,20,5,5,20,-20,120
+];
+var CORNER_NEIGHBORS = { 0:[1,8,9], 7:[6,14,15], 56:[48,49,57], 63:[54,55,62] };
+
+function evaluate(board, color, empties) {
+  var positional = 0, discs = 0, i, v;
+  for (i = 0; i < 64; i++) {
+    v = board[i];
+    if (v !== 0) { positional += v * WEIGHTS[i]; discs += v; }
+  }
+  for (var corner in CORNER_NEIGHBORS) {
+    if (board[corner] !== 0) {
+      var ns = CORNER_NEIGHBORS[corner];
+      for (i = 0; i < ns.length; i++) {
+        v = board[ns[i]];
+        if (v !== 0) positional -= v * WEIGHTS[ns[i]];
+      }
+    }
+  }
+  var mobility = (legalMoves(board, color).length - legalMoves(board, -color).length) * 9;
+  var discWeight = empties <= 10 ? 6 : empties <= 18 ? 2 : 0;
+  return color * positional + mobility + color * discs * discWeight;
+}
+function orderMoves(moves) {
+  return moves.sort(function (a, b) { return WEIGHTS[b.pos] - WEIGHTS[a.pos]; });
+}
+function search(board, color, depth, alpha, beta, empties) {
+  var moves = legalMoves(board, color);
+  if (!moves.length) {
+    if (!legalMoves(board, -color).length) {
+      var c = counts(board);
+      return color * (c.black - c.white) * 1000;
+    }
+    if (depth === 0) return evaluate(board, color, empties);
+    return -search(board, -color, depth - 1, -beta, -alpha, empties);
+  }
+  if (depth === 0) return evaluate(board, color, empties);
+  var best = -Infinity;
+  orderMoves(moves);
+  for (var i = 0; i < moves.length; i++) {
+    var move = moves[i];
+    board[move.pos] = color;
+    for (var j = 0; j < move.flips.length; j++) board[move.flips[j]] = color;
+    var score = -search(board, -color, depth - 1, -beta, -alpha, empties - 1);
+    board[move.pos] = 0;
+    for (j = 0; j < move.flips.length; j++) board[move.flips[j]] = -color;
+    if (score > best) best = score;
+    if (best > alpha) alpha = best;
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+function searchRoot(board, color, depth) {
+  var moves = legalMoves(board, color);
+  if (!moves.length) return null;
+  var work = Int8Array.from(board), empties = counts(board).empty;
+  var best = null, bestScore = -Infinity, alpha = -Infinity;
+  orderMoves(moves);
+  for (var i = 0; i < moves.length; i++) {
+    var move = moves[i];
+    work[move.pos] = color;
+    for (var j = 0; j < move.flips.length; j++) work[move.flips[j]] = color;
+    var score = -search(work, -color, depth - 1, -Infinity, -alpha, empties - 1);
+    work[move.pos] = 0;
+    for (j = 0; j < move.flips.length; j++) work[move.flips[j]] = -color;
+    if (score > bestScore) { bestScore = score; best = move; }
+    if (score > alpha) alpha = score;
+  }
+  return best;
+}
+function chooseCpuMove(board, color, level) {
+  var moves = legalMoves(board, color);
+  if (!moves.length) return null;
+  var empties = counts(board).empty;
+  if (level === "easy") {
+    if (Math.random() < 0.45) return moves[Math.floor(Math.random() * moves.length)];
+    return moves.map(function (m) {
+      return { m: m, s: m.flips.length * 4 + WEIGHTS[m.pos] * 0.4 + Math.random() * 30 };
+    }).sort(function (a, b) { return b.s - a.s; })[0].m;
+  }
+  if (level === "normal") {
+    if (empties <= 10) return searchRoot(board, color, empties);
+    if (Math.random() < 0.15 && moves.length > 2) {
+      var work = Int8Array.from(board);
+      var scored = moves.map(function (move) {
+        work[move.pos] = color;
+        for (var j = 0; j < move.flips.length; j++) work[move.flips[j]] = color;
+        var s = -search(work, -color, 3, -Infinity, Infinity, empties - 1);
+        work[move.pos] = 0;
+        for (j = 0; j < move.flips.length; j++) work[move.flips[j]] = -color;
+        return { move: move, s: s };
+      }).sort(function (a, b) { return b.s - a.s; });
+      return (scored[1] || scored[0]).move;
+    }
+    return searchRoot(board, color, 4);
+  }
+  if (empties <= 12) return searchRoot(board, color, empties);
+  return searchRoot(board, color, 6);
+}
+
+/* ================= storage =================
+   GitHub Pages has no server, so preferences, the local game, and records
+   live in this browser's localStorage. Everything degrades gracefully
+   when storage is unavailable. */
+function load(key) {
+  try {
+    var raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function save(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+
+/* ================= sound ================= */
+var audioCtx = null;
+function playTone(freq, delayMs, durMs, gain) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var t0 = audioCtx.currentTime + delayMs / 1000;
+    var osc = audioCtx.createOscillator(), amp = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, t0);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.6, t0 + durMs / 1000);
+    amp.gain.setValueAtTime(gain || 0.12, t0);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + durMs / 1000);
+    osc.connect(amp); amp.connect(audioCtx.destination);
+    osc.start(t0); osc.stop(t0 + durMs / 1000 + 0.02);
+  } catch (e) {}
+}
+function soundPlace() { playTone(220, 0, 120, 0.16); }
+function soundFlip(n) { playTone(520, Math.min(n, 8) * 45, 90, 0.07); }
+function soundWin() { [523, 659, 784].forEach(function (f, i) { playTone(f, i * 130, 220, 0.1); }); }
+function soundLose() { [392, 330, 262].forEach(function (f, i) { playTone(f, i * 150, 240, 0.09); }); }
+
+/* ================= state ================= */
+var LEVEL_LABEL = { easy: "やさしい", normal: "ふつう", hard: "つよい" };
+
+var prefs = Object.assign(
+  { mode: "cpu", showHints: true, soundOn: true, name: "" },
+  load("osero-prefs") || {}
+);
+
+function newLocalGame(mode, level, playerColor) {
+  return {
+    mode: mode, level: level, playerColor: playerColor,
+    board: initialBoard(), turn: 1, history: [], lastMove: null,
+    moves: [], finished: false, winner: null, resigned: false,
+    notice: null, recorded: false
+  };
+}
+var local = (function () {
+  var saved = load("osero-local");
+  if (saved && Array.isArray(saved.board) && saved.board.length === 64) return saved;
+  return newLocalGame("cpu", "normal", 1);
+})();
+
+var records = load("osero-records") || [];
+
+var flipDelays = {};   // pos -> ms
+var placedPos = null;
+var hoverPos = null;
+var cpuThinking = false;
+var cpuTimer = null;
+var resignArmed = false;
+var resignTimer = null;
+var actionError = null;
+var copiedKind = null; // "code" | "link"
+var copiedTimer = null;
+
+/* Online state. The host is authoritative; the guest mirrors host state.
+   Transport is WebRTC (PeerJS cloud broker only for signaling), so this
+   page works on static hosting such as GitHub Pages with no server. */
+var online = {
+  phase: "lobby",      // lobby | connecting | waiting | playing | finished
+  role: null,          // host | guest
+  code: null,
+  peer: null,
+  conn: null,
+  busy: false,
+  error: null,
+  peerAlive: false,    // data connection open to the opponent
+  recordedGameId: -1,
+  state: null          // shared game state (see freshOnlineState)
+};
+function freshOnlineState(hostName) {
+  return {
+    gameId: 1,
+    board: initialBoard(), turn: 1, moves: [], lastMove: null,
+    notice: null, finished: false, winner: null, resigned: false,
+    hostColor: 1, hostName: hostName || "", guestName: "",
+    rematchHost: false, rematchGuest: false
+  };
+}
+function myOnlineColor() {
+  if (!online.state) return 1;
+  return online.role === "host" ? online.state.hostColor : -online.state.hostColor;
+}
+
+/* ================= DOM ================= */
+function $(id) { return document.getElementById(id); }
+var els = {
+  settings: $("settings"), scorebar: $("scorebar"),
+  scoreBlack: $("score-black"), scoreWhite: $("score-white"),
+  nameBlack: $("name-black"), nameWhite: $("name-white"),
+  countBlack: $("count-black"), countWhite: $("count-white"),
+  status: $("status"), notice: $("notice"),
+  boardArea: $("board-area"), boardWrap: $("board-wrap"),
+  grid: $("grid"), overlay: $("overlay"), lobby: $("lobby"),
+  playerName: $("player-name"), roomCode: $("room-code"),
+  btnCreate: $("btn-create"), btnJoin: $("btn-join"),
+  lobbyError: $("lobby-error"),
+  movelist: $("movelist"), controls: $("controls"),
+  recordsBackdrop: $("records-backdrop"), recordsBody: $("records-body")
+};
+var tabButtons = Array.prototype.slice.call(document.querySelectorAll(".tabs button"));
+
+// Build the 64 cells once; render() updates them in place so disc flips animate.
+var cells = [];
+for (var p = 0; p < 64; p++) {
+  (function (pos) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cell";
+    btn.addEventListener("click", function () { onCell(pos); });
+    btn.addEventListener("mouseenter", function () { hoverPos = pos; renderBoard(); });
+    btn.addEventListener("mouseleave", function () { if (hoverPos === pos) hoverPos = null; renderBoard(); });
+    els.grid.appendChild(btn);
+    cells.push(btn);
+  })(p);
+}
+
+function el(tag, className, text) {
+  var node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+/* ================= derived view ================= */
+function view() {
+  var mode = prefs.mode;
+  if (mode === "online" && online.state) {
+    var s = online.state;
+    var hostIsBlack = s.hostColor === 1;
+    var blackName = (hostIsBlack ? s.hostName : s.guestName) || "黒";
+    var whiteName = (hostIsBlack ? s.guestName : s.hostName) || "白";
+    if (myOnlineColor() === 1) blackName += "（あなた）"; else whiteName += "（あなた）";
+    return {
+      mode: mode, board: s.board, turn: s.turn, finished: s.finished,
+      winner: s.winner, resigned: s.resigned, lastMove: s.lastMove,
+      moves: s.moves, notice: s.notice,
+      blackLabel: blackName, whiteLabel: whiteName,
+      myTurn: !s.finished && online.phase === "playing" && s.turn === myOnlineColor()
+    };
+  }
+  return {
+    mode: mode, board: local.board, turn: local.turn, finished: local.finished,
+    winner: local.winner, resigned: local.resigned, lastMove: local.lastMove,
+    moves: local.moves, notice: local.notice,
+    blackLabel: local.mode === "cpu" ? (local.playerColor === 1 ? "あなた" : "CPU・" + LEVEL_LABEL[local.level]) : "黒",
+    whiteLabel: local.mode === "cpu" ? (local.playerColor === -1 ? "あなた" : "CPU・" + LEVEL_LABEL[local.level]) : "白",
+    myTurn: !local.finished && (local.mode === "versus" || local.turn === local.playerColor)
+  };
+}
+function currentLegal(v) {
+  return v.myTurn && !v.finished ? legalMoves(v.board, v.turn) : [];
+}
+
+/* ================= fx ================= */
+function clearFx() { flipDelays = {}; placedPos = null; }
+function showFx(pos, flips) {
+  flipDelays = {};
+  for (var i = 0; i < flips.length; i++) {
+    var f = flips[i];
+    var dist = Math.max(Math.abs((f % 8) - (pos % 8)), Math.abs(Math.floor(f / 8) - Math.floor(pos / 8)));
+    flipDelays[f] = dist * 70;
+  }
+  placedPos = pos;
+  if (prefs.soundOn) {
+    soundPlace();
+    if (flips.length) soundFlip(flips.length);
+  }
+}
+
+/* ================= records ================= */
+function addRecord(entry) {
+  entry.at = Date.now();
+  records.unshift(entry);
+  if (records.length > 200) records.length = 200;
+  save("osero-records", records);
+}
+function finishSound(winner, myColor, neutral) {
+  if (!prefs.soundOn) return;
+  if (neutral || winner === "draw" || winner === myColor) soundWin(); else soundLose();
+}
+
+/* ================= local game ================= */
+function doLocalMove(move) {
+  var game = local;
+  if (game.finished || game.board[move.pos] !== 0) return;
+  var color = game.turn, opp = -color;
+  var nextBoard = applyMove(game.board, move, color);
+  var moves = game.moves.concat([move.pos]);
+  var turn = opp, notice = null, finished = false, winner = null;
+  if (!legalMoves(nextBoard, opp).length) {
+    if (!legalMoves(nextBoard, color).length) {
+      finished = true;
+      var c = counts(nextBoard);
+      winner = c.black > c.white ? "black" : c.white > c.black ? "white" : "draw";
+    } else {
+      turn = color;
+      moves.push(-1);
+      notice = (opp === 1 ? "黒" : "白") + "は打てる場所がないためパスしました";
+    }
+  }
+  local = Object.assign({}, game, {
+    board: nextBoard, turn: turn,
+    history: game.history.concat([{ board: game.board, turn: game.turn, lastMove: game.lastMove, moves: game.moves }]),
+    lastMove: move.pos, moves: moves, finished: finished, winner: winner, notice: notice
+  });
+  if (finished && !local.recorded) {
+    var cc = counts(local.board);
+    addRecord({
+      mode: local.mode,
+      level: local.mode === "cpu" ? local.level : null,
+      playerColor: local.mode === "cpu" ? (local.playerColor === 1 ? "black" : "white") : null,
+      blackCount: cc.black, whiteCount: cc.white,
+      winner: local.winner, resigned: local.resigned
+    });
+    local.recorded = true;
+    finishSound(local.winner, local.playerColor === 1 ? "black" : "white", local.mode === "versus");
+  }
+  save("osero-local", local);
+  showFx(move.pos, move.flips);
+  render();
+  maybeCpuTurn();
+}
+function maybeCpuTurn() {
+  if (cpuTimer) { clearTimeout(cpuTimer); cpuTimer = null; }
+  cpuThinking = false;
+  if (prefs.mode !== "cpu" || local.mode !== "cpu" || local.finished) return;
+  if (local.turn === local.playerColor) return;
+  cpuThinking = true;
+  render();
+  cpuTimer = setTimeout(function () {
+    cpuTimer = null;
+    cpuThinking = false;
+    var move = chooseCpuMove(local.board, local.turn, local.level);
+    if (move) doLocalMove(move); else render();
+  }, 550);
+}
+function startLocal(mode, level, playerColor) {
+  local = newLocalGame(mode, level, playerColor);
+  save("osero-local", local);
+  clearFx();
+  resignArmed = false;
+  actionError = null;
+  render();
+  maybeCpuTurn();
+}
+function undo() {
+  var game = local;
+  if (game.finished || !game.history.length || cpuThinking) return;
+  var history = game.history.slice();
+  var snap = history.pop();
+  if (game.mode === "cpu") {
+    while (snap.turn !== game.playerColor && history.length) snap = history.pop();
+  }
+  local = Object.assign({}, game, {
+    board: snap.board, turn: snap.turn, lastMove: snap.lastMove,
+    moves: snap.moves, history: history, notice: null
+  });
+  save("osero-local", local);
+  clearFx();
+  render();
+}
+function resignLocal() {
+  var game = local;
+  if (game.finished) return;
+  var loser = game.mode === "cpu" ? game.playerColor : game.turn;
+  local = Object.assign({}, game, {
+    finished: true, resigned: true,
+    winner: loser === 1 ? "white" : "black",
+    notice: (loser === 1 ? "黒" : "白") + "が投了しました"
+  });
+  if (!local.recorded) {
+    var c = counts(local.board);
+    addRecord({
+      mode: local.mode,
+      level: local.mode === "cpu" ? local.level : null,
+      playerColor: local.mode === "cpu" ? (local.playerColor === 1 ? "black" : "white") : null,
+      blackCount: c.black, whiteCount: c.white,
+      winner: local.winner, resigned: true
+    });
+    local.recorded = true;
+    finishSound(local.winner, local.playerColor === 1 ? "black" : "white", local.mode === "versus");
+  }
+  save("osero-local", local);
+  resignArmed = false;
+  render();
+}
+
+/* ================= online transport ================= */
+var PEER_PREFIX = "abe-othello-v1-";
+var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function makeCode() {
+  var code = "";
+  for (var i = 0; i < 6; i++) code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  return code;
+}
+function inviteLink(code) {
+  // Only build a shareable link on the public GitHub Pages origin, so an
+  // internal preview URL is never handed to the opponent by mistake.
+  if (!/(^|\.)github\.io$/.test(location.hostname)) return null;
+  return location.origin + location.pathname + "?room=" + code;
+}
+function peerUnavailable() {
+  return typeof window.Peer === "undefined";
+}
+function destroyPeer() {
+  if (online.conn) { try { online.conn.close(); } catch (e) {} online.conn = null; }
+  if (online.peer) { try { online.peer.destroy(); } catch (e) {} online.peer = null; }
+  online.peerAlive = false;
+}
+function leaveOnline(toLobby) {
+  if (online.conn && online.peerAlive) {
+    try { online.conn.send({ t: "bye" }); } catch (e) {}
+  }
+  destroyPeer();
+  online.phase = "lobby";
+  online.role = null;
+  online.code = null;
+  online.state = null;
+  online.busy = false;
+  resignArmed = false;
+  clearFx();
+  if (toLobby) render();
+}
+function sendToOpponent(msg) {
+  if (online.conn && online.peerAlive) {
+    try { online.conn.send(msg); } catch (e) {}
+  }
+}
+function broadcastState() {
+  sendToOpponent({ t: "state", state: online.state });
+}
+
+/* Host-side game logic (authoritative). */
+function hostApplyMove(pos, color) {
+  var s = online.state;
+  if (!s || s.finished || s.turn !== color) return false;
+  var move = null, legal = legalMoves(s.board, color);
+  for (var i = 0; i < legal.length; i++) if (legal[i].pos === pos) move = legal[i];
+  if (!move) return false;
+  var opp = -color;
+  s.board = applyMove(s.board, move, color);
+  s.moves = s.moves.concat([pos]);
+  s.lastMove = pos;
+  s.notice = null;
+  if (!legalMoves(s.board, opp).length) {
+    if (!legalMoves(s.board, color).length) {
+      s.finished = true;
+      var c = counts(s.board);
+      s.winner = c.black > c.white ? "black" : c.white > c.black ? "white" : "draw";
+    } else {
+      s.turn = color;
+      s.moves.push(-1);
+      s.notice = (opp === 1 ? "黒" : "白") + "は打てる場所がないためパスしました";
+    }
+  } else {
+    s.turn = opp;
+  }
+  if (s.finished) online.phase = "finished";
+  showFx(pos, move.flips);
+  if (s.finished) onOnlineFinished();
+  broadcastState();
+  render();
+  return true;
+}
+function hostApplyResign(loserColor) {
+  var s = online.state;
+  if (!s || s.finished) return;
+  s.finished = true;
+  s.resigned = true;
+  s.winner = loserColor === 1 ? "white" : "black";
+  s.notice = (loserColor === 1 ? "黒" : "白") + "が投了しました";
+  online.phase = "finished";
+  onOnlineFinished();
+  broadcastState();
+  render();
+}
+function hostMaybeRematch() {
+  var s = online.state;
+  if (!s || !s.finished || !s.rematchHost || !s.rematchGuest) return;
+  online.state = {
+    gameId: s.gameId + 1,
+    board: initialBoard(), turn: 1, moves: [], lastMove: null,
+    notice: null, finished: false, winner: null, resigned: false,
+    hostColor: -s.hostColor, hostName: s.hostName, guestName: s.guestName,
+    rematchHost: false, rematchGuest: false
+  };
+  online.phase = "playing";
+  clearFx();
+  broadcastState();
+  render();
+}
+function onOnlineFinished() {
+  var s = online.state;
+  if (!s || online.recordedGameId === s.gameId) return;
+  online.recordedGameId = s.gameId;
+  var c = counts(s.board);
+  addRecord({
+    mode: "online", level: null,
+    playerColor: myOnlineColor() === 1 ? "black" : "white",
+    blackCount: c.black, whiteCount: c.white,
+    winner: s.winner, resigned: s.resigned
+  });
+  finishSound(s.winner, myOnlineColor() === 1 ? "black" : "white", false);
+}
+
+/* Guest-side state intake, with flip animation by diffing boards. */
+function guestReceiveState(next) {
+  var prev = online.state;
+  online.state = next;
+  online.phase = next.finished ? "finished" : "playing";
+  if (prev && next.moves.length > prev.moves.length && next.lastMove !== null) {
+    var flips = [];
+    for (var i = 0; i < 64; i++) {
+      if (prev.board[i] !== 0 && prev.board[i] !== next.board[i]) flips.push(i);
+    }
+    showFx(next.lastMove, flips);
+  }
+  if (!prev || next.moves.length === 0) clearFx();
+  if (next.finished) onOnlineFinished();
+  render();
+}
+
+function wireConnection(conn) {
+  online.conn = conn;
+  conn.on("open", function () {
+    online.peerAlive = true;
+    if (online.role === "guest") {
+      conn.send({ t: "join", name: prefs.name.trim() });
+    }
+    render();
+  });
+  conn.on("data", function (msg) {
+    if (!msg || typeof msg !== "object") return;
+    if (online.role === "host") {
+      var s = online.state;
+      if (!s) return;
+      if (msg.t === "join") {
+        s.guestName = String(msg.name || "").slice(0, 12);
+        if (online.phase === "waiting") online.phase = s.finished ? "finished" : "playing";
+        if (prefs.soundOn) soundPlace();
+        broadcastState();
+        render();
+      } else if (msg.t === "move") {
+        hostApplyMove(msg.pos | 0, -s.hostColor);
+      } else if (msg.t === "resign") {
+        hostApplyResign(-s.hostColor);
+      } else if (msg.t === "rematch") {
+        s.rematchGuest = true;
+        hostMaybeRematch();
+        broadcastState();
+        render();
+      } else if (msg.t === "bye") {
+        online.peerAlive = false;
+        actionError = "相手が部屋を出ました";
+        render();
+      }
+    } else {
+      if (msg.t === "state" && msg.state) {
+        online.busy = false;
+        online.error = null;
+        guestReceiveState(msg.state);
+      } else if (msg.t === "full") {
+        online.error = "その部屋は対戦中です";
+        leaveOnline(false);
+        render();
+      } else if (msg.t === "bye") {
+        online.error = "部屋が終了しました";
+        leaveOnline(false);
+        render();
+      }
+    }
+  });
+  conn.on("close", function () {
+    if (online.conn === conn) {
+      online.peerAlive = false;
+      if (online.role === "guest" && online.phase === "connecting") {
+        online.error = "つながりませんでした。コードと、相手の画面が開いているか確認してください";
+        leaveOnline(false);
+      }
+      render();
+    }
+  });
+  conn.on("error", function () {
+    if (online.conn === conn) { online.peerAlive = false; render(); }
+  });
+}
+
+function createRoom(attempt) {
+  attempt = attempt || 0;
+  if (peerUnavailable()) {
+    online.error = "オンライン機能を読み込めませんでした。通信環境を確認して再読み込みしてください";
+    render();
+    return;
+  }
+  leaveOnline(false);
+  online.error = null;
+  online.busy = true;
+  online.role = "host";
+  online.code = makeCode();
+  online.state = freshOnlineState(prefs.name.trim());
+  online.phase = "connecting";
+  render();
+
+  var peer = new window.Peer(PEER_PREFIX + online.code, { debug: 0 });
+  online.peer = peer;
+  peer.on("open", function () {
+    if (online.peer !== peer) return;
+    online.busy = false;
+    online.phase = "waiting";
+    render();
+  });
+  peer.on("connection", function (conn) {
+    if (online.peer !== peer) { try { conn.close(); } catch (e) {} return; }
+    if (online.conn && online.peerAlive) {
+      // A game is already running with someone else.
+      conn.on("open", function () {
+        try { conn.send({ t: "full" }); } catch (e) {}
+        setTimeout(function () { try { conn.close(); } catch (e) {} }, 300);
+      });
+      return;
+    }
+    // First guest, or the same guest rejoining after a disconnect: resume.
+    wireConnection(conn);
+  });
+  peer.on("disconnected", function () {
+    if (online.peer === peer && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
+  });
+  peer.on("error", function (err) {
+    if (online.peer !== peer) return;
+    if (err && err.type === "unavailable-id" && attempt < 5) {
+      createRoom(attempt + 1);
+      return;
+    }
+    if (online.phase === "connecting") {
+      online.error = "部屋を作れませんでした。通信環境を確認してもう一度お試しください";
+      leaveOnline(false);
+      render();
+    }
+  });
+}
+
+function joinRoom(code) {
+  code = String(code || "").trim().toUpperCase();
+  if (!code) {
+    online.error = "部屋コードを入力してください";
+    render();
+    return;
+  }
+  if (peerUnavailable()) {
+    online.error = "オンライン機能を読み込めませんでした。通信環境を確認して再読み込みしてください";
+    render();
+    return;
+  }
+  leaveOnline(false);
+  online.error = null;
+  online.busy = true;
+  online.role = "guest";
+  online.code = code;
+  online.phase = "connecting";
+  render();
+
+  var peer = new window.Peer({ debug: 0 });
+  online.peer = peer;
+  var joinTimer = setTimeout(function () {
+    if (online.peer === peer && online.phase === "connecting") {
+      online.error = "つながりませんでした。コードと、相手の画面が開いているか確認してください";
+      leaveOnline(false);
+      render();
+    }
+  }, 15000);
+  peer.on("open", function () {
+    if (online.peer !== peer) return;
+    var conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+    wireConnection(conn);
+    conn.on("open", function () { clearTimeout(joinTimer); });
+  });
+  peer.on("disconnected", function () {
+    if (online.peer === peer && !peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
+  });
+  peer.on("error", function (err) {
+    if (online.peer !== peer) return;
+    clearTimeout(joinTimer);
+    if (online.phase === "connecting") {
+      online.error = err && err.type === "peer-unavailable"
+        ? "部屋が見つかりません。コードを確認してください（相手が部屋を開いている必要があります）"
+        : "つながりませんでした。通信環境を確認してもう一度お試しください";
+      leaveOnline(false);
+      render();
+    }
+  });
+}
+
+function onlineMove(pos) {
+  if (online.role === "host") {
+    hostApplyMove(pos, online.state.hostColor);
+  } else {
+    sendToOpponent({ t: "move", pos: pos });
+  }
+}
+function onlineResign() {
+  resignArmed = false;
+  if (online.role === "host") hostApplyResign(online.state.hostColor);
+  else sendToOpponent({ t: "resign" });
+  render();
+}
+function onlineRematch() {
+  if (online.role === "host") {
+    online.state.rematchHost = true;
+    hostMaybeRematch();
+    broadcastState();
+    render();
+  } else {
+    sendToOpponent({ t: "rematch" });
+    // Optimistic local flag so the button turns into a waiting note;
+    // the host's next state broadcast confirms it.
+    if (online.state) online.state.rematchGuest = true;
+    render();
+  }
+}
+
+function copyText(text, kind) {
+  function done() {
+    copiedKind = kind;
+    render();
+    if (copiedTimer) clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(function () { copiedKind = null; render(); }, 2000);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function () {
+      actionError = "コピーできませんでした。長押しで選択してください";
+      render();
+    });
+  } else {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); }
+    catch (e) { actionError = "コピーできませんでした。長押しで選択してください"; render(); }
+    document.body.removeChild(ta);
+  }
+}
+
+/* ================= input ================= */
+function onCell(pos) {
+  actionError = null;
+  var v = view();
+  var legal = currentLegal(v);
+  var move = null;
+  for (var i = 0; i < legal.length; i++) if (legal[i].pos === pos) move = legal[i];
+  if (!move) return;
+  if (prefs.mode === "online") onlineMove(pos);
+  else doLocalMove(move);
+}
+function setMode(mode) {
+  if (prefs.mode === mode) return;
+  prefs.mode = mode;
+  save("osero-prefs", prefs);
+  if ((mode === "cpu" || mode === "versus") && local.mode !== mode) {
+    local = newLocalGame(mode, local.level, local.playerColor);
+    save("osero-local", local);
+  }
+  actionError = null;
+  resignArmed = false;
+  clearFx();
+  render();
+  maybeCpuTurn();
+}
+tabButtons.forEach(function (btn) {
+  btn.addEventListener("click", function () { setMode(btn.dataset.mode); });
+});
+els.playerName.value = prefs.name;
+els.playerName.addEventListener("input", function () {
+  prefs.name = els.playerName.value;
+  save("osero-prefs", prefs);
+});
+els.btnCreate.addEventListener("click", function () { createRoom(0); });
+els.btnJoin.addEventListener("click", function () { joinRoom(els.roomCode.value); });
+els.roomCode.addEventListener("input", function () {
+  els.roomCode.value = els.roomCode.value.toUpperCase();
+});
+els.roomCode.addEventListener("keydown", function (e) {
+  if (e.key === "Enter") joinRoom(els.roomCode.value);
+});
+window.addEventListener("beforeunload", function () {
+  if (online.conn && online.peerAlive) {
+    try { online.conn.send({ t: "bye" }); } catch (e) {}
+  }
+});
+
+/* ================= render ================= */
+function renderSettings(v) {
+  var box = els.settings;
+  box.innerHTML = "";
+  if (prefs.mode === "cpu") {
+    Object.keys(LEVEL_LABEL).forEach(function (level) {
+      var b = el("button", "pill", LEVEL_LABEL[level]);
+      b.type = "button";
+      b.setAttribute("aria-pressed", local.level === level ? "true" : "false");
+      b.addEventListener("click", function () { startLocal("cpu", level, local.playerColor); });
+      box.appendChild(b);
+    });
+    [[1, "先手"], [-1, "後手"]].forEach(function (pair) {
+      var b = el("button", "pill");
+      b.type = "button";
+      b.setAttribute("aria-label", pair[1] + "（" + (pair[0] === 1 ? "黒" : "白") + "）で対局");
+      b.setAttribute("aria-pressed", local.playerColor === pair[0] ? "true" : "false");
+      var disc = el("span", "mini-disc " + (pair[0] === 1 ? "black" : "white"));
+      disc.style.width = "1rem"; disc.style.height = "1rem";
+      disc.setAttribute("aria-hidden", "true");
+      b.appendChild(disc);
+      b.appendChild(document.createTextNode(pair[1]));
+      b.addEventListener("click", function () { startLocal("cpu", local.level, pair[0]); });
+      box.appendChild(b);
+    });
+  } else if (prefs.mode === "versus") {
+    box.appendChild(el("p", "settings-note", "同じ画面で交代しながら打ってください。先手は黒です。"));
+  } else if (online.code && online.phase !== "lobby") {
+    var bar = el("div", "room-bar");
+    bar.appendChild(el("span", "label", "部屋コード"));
+    bar.appendChild(el("span", "code", online.code));
+    var copyBtn = el("button", "mini-btn", copiedKind === "code" ? "コピーしました" : "コピー");
+    copyBtn.type = "button";
+    copyBtn.addEventListener("click", function () { copyText(online.code, "code"); });
+    bar.appendChild(copyBtn);
+    var link = inviteLink(online.code);
+    if (link && online.role === "host") {
+      var linkBtn = el("button", "mini-btn", copiedKind === "link" ? "コピーしました" : "招待リンク");
+      linkBtn.type = "button";
+      linkBtn.addEventListener("click", function () { copyText(link, "link"); });
+      bar.appendChild(linkBtn);
+    }
+    bar.appendChild(el("span", "seat",
+      "あなたは" + (myOnlineColor() === 1 ? "黒（先手）" : "白（後手）")));
+    box.appendChild(bar);
+  }
+}
+
+function renderBoard() {
+  var v = view();
+  var legal = currentLegal(v);
+  var legalByPos = {};
+  legal.forEach(function (m) { legalByPos[m.pos] = m; });
+  var preview = {};
+  if (hoverPos !== null && legalByPos[hoverPos]) {
+    legalByPos[hoverPos].flips.forEach(function (f) { preview[f] = true; });
+  }
+  for (var pos = 0; pos < 64; pos++) {
+    var cell = cells[pos], value = v.board[pos];
+    var isLegal = !!legalByPos[pos];
+    cell.classList.toggle("legal", isLegal);
+    cell.classList.toggle("hover", hoverPos === pos && isLegal);
+    cell.disabled = !isLegal;
+    cell.setAttribute("aria-label",
+      value === 1 ? notation(pos) + " 黒" :
+      value === -1 ? notation(pos) + " 白" :
+      isLegal ? notation(pos) + " に置く" : notation(pos));
+
+    var disc = cell.querySelector(".disc");
+    if (value !== 0) {
+      if (!disc) {
+        disc = el("span", "disc");
+        disc.setAttribute("aria-hidden", "true");
+        var inner = el("span", "disc-inner");
+        inner.appendChild(el("span", "disc-face black"));
+        inner.appendChild(el("span", "disc-face white"));
+        disc.appendChild(inner);
+        cell.appendChild(disc);
+      }
+      var innerEl = disc.firstChild;
+      innerEl.style.transform = value === 1 ? "rotateY(0deg)" : "rotateY(180deg)";
+      innerEl.style.transitionDelay = (flipDelays[pos] || 0) + "ms";
+      disc.classList.toggle("placed", pos === placedPos);
+    } else if (disc) {
+      cell.removeChild(disc);
+    }
+
+    var hint = cell.querySelector(".hint");
+    if (value === 0 && isLegal && prefs.showHints) {
+      if (!hint) { hint = el("span", "hint"); hint.setAttribute("aria-hidden", "true"); cell.appendChild(hint); }
+      hint.className = "hint " + (v.turn === 1 ? "for-black" : "for-white");
+    } else if (hint) {
+      cell.removeChild(hint);
+    }
+
+    var dot = cell.querySelector(".last-dot");
+    if (pos === v.lastMove && value !== 0) {
+      if (!dot) { dot = el("span", "last-dot"); dot.setAttribute("aria-hidden", "true"); cell.appendChild(dot); }
+    } else if (dot) {
+      cell.removeChild(dot);
+    }
+
+    var ring = cell.querySelector(".preview-ring");
+    if (preview[pos]) {
+      if (!ring) { ring = el("span", "preview-ring"); ring.setAttribute("aria-hidden", "true"); cell.appendChild(ring); }
+    } else if (ring) {
+      cell.removeChild(ring);
+    }
+  }
+}
+
+function renderOverlay(v) {
+  var box = els.overlay;
+  box.innerHTML = "";
+  var show = false;
+  if (prefs.mode === "online" && online.phase === "waiting") {
+    show = true;
+    var wait = el("p", "big waiting-dots", "対戦相手の入室待ち");
+    wait.style.fontSize = "1.25rem";
+    box.appendChild(wait);
+    box.appendChild(el("p", "sub", "この部屋コードか招待リンクを相手に送ってください"));
+    box.appendChild(el("p", "code-big", online.code));
+    var row = el("div");
+    row.style.display = "flex"; row.style.gap = "0.5rem"; row.style.flexWrap = "wrap";
+    row.style.justifyContent = "center";
+    var copyBtn = el("button", "primary-btn", copiedKind === "code" ? "コピーしました" : "コードをコピー");
+    copyBtn.type = "button";
+    copyBtn.addEventListener("click", function () { copyText(online.code, "code"); });
+    row.appendChild(copyBtn);
+    var link = inviteLink(online.code);
+    if (link) {
+      var linkBtn = el("button", "primary-btn", copiedKind === "link" ? "コピーしました" : "招待リンクをコピー");
+      linkBtn.type = "button";
+      linkBtn.addEventListener("click", function () { copyText(link, "link"); });
+      row.appendChild(linkBtn);
+    }
+    box.appendChild(row);
+    if (!link) {
+      box.appendChild(el("p", "sub", "招待リンクはGitHub版のページで開くとコピーできます"));
+    }
+  } else if (v.finished) {
+    show = true;
+    var c = counts(v.board);
+    var headline;
+    if (v.winner === "draw") headline = "引き分け";
+    else if (prefs.mode === "online") headline = v.winner === (myOnlineColor() === 1 ? "black" : "white") ? "勝ち！" : "負け…";
+    else if (local.mode === "cpu") headline = (v.winner === "black") === (local.playerColor === 1) ? "勝ち！" : "負け…";
+    else headline = v.winner === "black" ? "黒の勝ち！" : "白の勝ち！";
+    box.appendChild(el("p", "big result", headline));
+    box.appendChild(el("p", "score-line",
+      "黒 " + c.black + " 対 白 " + c.white + (v.resigned ? "（投了）" : "")));
+    if (prefs.mode === "online") {
+      var s = online.state;
+      var mine = online.role === "host" ? s.rematchHost : s.rematchGuest;
+      var theirs = online.role === "host" ? s.rematchGuest : s.rematchHost;
+      if (!online.peerAlive) {
+        box.appendChild(el("p", "sub", "相手との接続が切れています"));
+      } else if (mine && theirs) {
+        box.appendChild(el("p", null, "再戦を開始します…"));
+      } else if (mine) {
+        box.appendChild(el("p", "waiting-dots", "相手の再戦希望待ち"));
+      } else {
+        if (theirs) box.appendChild(el("p", "sub", "相手が再戦を希望しています"));
+        var rematchBtn = el("button", "primary-btn", "もう一局（色を入れ替え）");
+        rematchBtn.type = "button";
+        rematchBtn.addEventListener("click", onlineRematch);
+        box.appendChild(rematchBtn);
+      }
+    } else {
+      var againBtn = el("button", "primary-btn", "もう一局");
+      againBtn.type = "button";
+      againBtn.addEventListener("click", function () {
+        startLocal(local.mode, local.level, local.playerColor);
+      });
+      box.appendChild(againBtn);
+    }
+  }
+  box.classList.toggle("hidden", !show);
+}
+
+function renderControls(v) {
+  var box = els.controls;
+  box.innerHTML = "";
+  function ctl(label, onClick, opts) {
+    opts = opts || {};
+    var b = el("button", "ctl" + (opts.toggle ? " toggle" : "") + (opts.armed ? " armed" : ""), label);
+    b.type = "button";
+    if (opts.disabled) b.disabled = true;
+    if (opts.toggle) b.setAttribute("aria-pressed", opts.pressed ? "true" : "false");
+    b.addEventListener("click", onClick);
+    box.appendChild(b);
+    return b;
+  }
+  if (prefs.mode !== "online") {
+    ctl("新規対局", function () { startLocal(local.mode, local.level, local.playerColor); });
+    ctl("待った", undo, { disabled: local.finished || !local.history.length || cpuThinking });
+  } else if (online.phase === "waiting" || online.phase === "connecting") {
+    ctl(online.role === "host" ? "部屋を取り消す" : "キャンセル", function () { leaveOnline(true); });
+  } else if (online.phase === "playing" || online.phase === "finished") {
+    ctl("部屋を出る", function () { leaveOnline(true); });
+  }
+  var canResign = prefs.mode !== "online" ? !local.finished : online.phase === "playing";
+  if (canResign) {
+    ctl(resignArmed ? "本当に投了？" : "投了", function () {
+      if (!resignArmed) {
+        resignArmed = true;
+        render();
+        if (resignTimer) clearTimeout(resignTimer);
+        resignTimer = setTimeout(function () { resignArmed = false; render(); }, 3000);
+        return;
+      }
+      if (prefs.mode === "online") onlineResign(); else resignLocal();
+    }, { armed: resignArmed });
+  }
+  box.appendChild(el("span", "spacer"));
+  ctl("ヒント", function () {
+    prefs.showHints = !prefs.showHints;
+    save("osero-prefs", prefs);
+    render();
+  }, { toggle: true, pressed: prefs.showHints });
+  ctl("音", function () {
+    prefs.soundOn = !prefs.soundOn;
+    save("osero-prefs", prefs);
+    render();
+  }, { toggle: true, pressed: prefs.soundOn });
+  ctl("戦績", openRecords);
+}
+
+function render() {
+  var v = view();
+  tabButtons.forEach(function (btn) {
+    btn.setAttribute("aria-selected", btn.dataset.mode === prefs.mode ? "true" : "false");
+  });
+  renderSettings(v);
+
+  var inLobby = prefs.mode === "online" && (online.phase === "lobby" || (online.phase === "connecting" && online.role === "guest"));
+  var showBoard = !inLobby;
+  els.boardWrap.classList.toggle("hidden", !showBoard);
+  els.lobby.classList.toggle("hidden", !inLobby);
+  els.scorebar.classList.toggle("hidden", inLobby);
+  els.btnCreate.disabled = online.busy;
+  els.btnJoin.disabled = online.busy;
+  els.btnCreate.textContent = online.busy && online.role === "host" ? "部屋を作っています…" : "部屋を作る（先手・黒）";
+  els.btnJoin.textContent = online.busy && online.role === "guest" ? "入室中…" : "入室する";
+  if (online.error) {
+    els.lobbyError.textContent = online.error;
+    els.lobbyError.classList.remove("hidden");
+  } else {
+    els.lobbyError.classList.add("hidden");
+  }
+
+  var c = counts(v.board);
+  els.nameBlack.textContent = v.blackLabel;
+  els.nameWhite.textContent = v.whiteLabel;
+  els.countBlack.textContent = c.black;
+  els.countWhite.textContent = c.white;
+  var playing = !v.finished && (prefs.mode !== "online" || online.phase === "playing");
+  els.scoreBlack.classList.toggle("active", playing && v.turn === 1);
+  els.scoreWhite.classList.toggle("active", playing && v.turn === -1);
+
+  var status;
+  if (prefs.mode === "online" && online.phase === "lobby") status = "部屋を作るか、コードで入室してください";
+  else if (prefs.mode === "online" && online.phase === "connecting") status = online.role === "host" ? "部屋を作っています…" : "入室しています…";
+  else if (prefs.mode === "online" && online.phase === "waiting") status = "対戦相手の入室待ちです";
+  else if (v.finished) {
+    status = v.winner === "draw"
+      ? "引き分け " + c.black + " 対 " + c.white
+      : (v.winner === "black" ? v.blackLabel : v.whiteLabel) + " の勝ち " + c.black + " 対 " + c.white;
+  }
+  else if (prefs.mode === "online" && !online.peerAlive) status = "相手との接続が切れました";
+  else if (cpuThinking) status = "CPUが考えています…";
+  else if (prefs.mode === "online") status = v.myTurn ? "あなたの手番です" : "相手の手番です";
+  else if (local.mode === "cpu") status = v.myTurn ? "あなたの手番です" : "CPUの手番です";
+  else status = v.turn === 1 ? "黒の手番です" : "白の手番です";
+  els.status.textContent = status;
+
+  var noticeText = actionError || (v.notice && !v.finished ? v.notice : "");
+  if (!noticeText && prefs.mode === "online" && online.phase === "playing" && !online.peerAlive) {
+    noticeText = online.role === "host"
+      ? "相手が同じコードで再入室すると再開できます"
+      : "もう一度同じコードで入室すると再開できます";
+  }
+  els.notice.textContent = noticeText;
+
+  if (showBoard) {
+    renderBoard();
+    renderOverlay(v);
+    sizeBoard();
+  }
+  els.movelist.textContent = inLobby ? "" : v.moves.map(function (m, i) {
+    return m === -1 ? "パス" : (i % 2 === 0 ? (Math.floor(i / 2) + 1) + ". " : "") + notation(m);
+  }).join("  ");
+
+  renderControls(v);
+}
+
+/* Board sizing: fit the square board into the leftover space. */
+function sizeBoard() {
+  var area = els.boardArea.getBoundingClientRect();
+  var size = Math.max(0, Math.min(area.width, area.height - 8, 560));
+  if (size > 0) els.boardWrap.style.width = size + "px";
+}
+if (window.ResizeObserver) {
+  new ResizeObserver(function () { sizeBoard(); }).observe(els.boardArea);
+}
+window.addEventListener("resize", sizeBoard);
+
+/* ================= records sheet ================= */
+function openRecords() {
+  var body = els.recordsBody;
+  body.innerHTML = "";
+  function tally(filter) {
+    var t = { wins: 0, losses: 0, draws: 0 };
+    records.forEach(function (g) {
+      if (!filter(g)) return;
+      if (g.winner === "draw") t.draws++;
+      else if (g.mode === "versus") { if (g.winner === "black") t.wins++; else t.losses++; }
+      else if (g.winner === g.playerColor) t.wins++;
+      else t.losses++;
+    });
+    return t.wins + "勝 " + t.losses + "敗 " + t.draws + "分";
+  }
+  var dl = el("dl");
+  function row(label, value, sub, strong) {
+    var div = el("div", "row" + (sub ? " sub" : ""));
+    div.appendChild(el("dt", null, label));
+    div.appendChild(el("dd", strong ? "strong" : null, value));
+    dl.appendChild(div);
+  }
+  row("CPU対戦（合計）", tally(function (g) { return g.mode === "cpu"; }), false, true);
+  Object.keys(LEVEL_LABEL).forEach(function (level) {
+    row(LEVEL_LABEL[level], tally(function (g) { return g.mode === "cpu" && g.level === level; }), true, false);
+  });
+  row("オンライン対戦", tally(function (g) { return g.mode === "online"; }), false, true);
+  row("2人対戦（黒から見て）", tally(function (g) { return g.mode === "versus"; }), false, true);
+  body.appendChild(dl);
+
+  body.appendChild(el("h3", null, "最近の対局"));
+  if (!records.length) {
+    body.appendChild(el("p", "empty", "まだ対局の記録がありません"));
+  } else {
+    var ul = el("ul");
+    records.slice(0, 30).forEach(function (g) {
+      var li = el("li");
+      var when = new Date(g.at).toLocaleString("ja-JP", {
+        month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"
+      });
+      var kind = g.mode === "cpu"
+        ? "CPU・" + (LEVEL_LABEL[g.level] || "") + "（" + (g.playerColor === "white" ? "後手" : "先手") + "）"
+        : g.mode === "online" ? "オンライン" : "2人対戦";
+      var result = g.winner === "draw" ? "引き分け"
+        : g.mode === "versus" ? (g.winner === "black" ? "黒の勝ち" : "白の勝ち")
+        : g.winner === g.playerColor ? "勝ち" : "負け";
+      li.appendChild(el("span", "when", when));
+      li.appendChild(el("span", "kind", kind));
+      li.appendChild(el("span", "sc", "黒" + g.blackCount + "–白" + g.whiteCount + (g.resigned ? " 投了" : "")));
+      li.appendChild(el("span", "res", result));
+      ul.appendChild(li);
+    });
+    body.appendChild(ul);
+    var clearBtn = el("button", "clear", "戦績を消す");
+    clearBtn.type = "button";
+    var armed = false;
+    clearBtn.addEventListener("click", function () {
+      if (!armed) {
+        armed = true;
+        clearBtn.textContent = "本当に全部消す？";
+        clearBtn.classList.add("armed");
+        return;
+      }
+      records = [];
+      save("osero-records", records);
+      openRecords();
+    });
+    body.appendChild(clearBtn);
+  }
+  els.recordsBackdrop.classList.remove("hidden");
+}
+$("records-close").addEventListener("click", function () {
+  els.recordsBackdrop.classList.add("hidden");
+});
+els.recordsBackdrop.addEventListener("click", function (e) {
+  if (e.target === els.recordsBackdrop) els.recordsBackdrop.classList.add("hidden");
+});
+
+/* ================= boot ================= */
+(function boot() {
+  if (prefs.mode !== "cpu" && prefs.mode !== "versus" && prefs.mode !== "online") prefs.mode = "cpu";
+  if (prefs.mode !== "online" && local.mode !== prefs.mode) {
+    local = newLocalGame(prefs.mode, local.level || "normal", local.playerColor || 1);
+  }
+  // Invite link: ?room=CODE opens straight into that room.
+  var roomParam = null;
+  try {
+    roomParam = new URLSearchParams(location.search).get("room");
+  } catch (e) {}
+  render();
+  maybeCpuTurn();
+  if (roomParam) {
+    var code = roomParam.trim().toUpperCase();
+    els.roomCode.value = code;
+    prefs.mode = "online";
+    save("osero-prefs", prefs);
+    render();
+    joinRoom(code);
+  }
+})();
+</script>
+</body>
+</html>
